@@ -510,6 +510,8 @@ with st.container():   # the ×3.2808 calculator moved to a button in สมุ�
                 with open(_p, "rb") as _f:
                     _d0, _d1, _c = rc_core.parse_daily(_f.read())
                 rng += [date.fromisoformat(_d0), date.fromisoformat(_d1)]
+                if _ctx:   # days skipped before it (weekend) belong to this closing too — same rule as ขั้นที่ 1
+                    rng.append(report_page._default_start(_d0, _ctx["days"], {c["no"] for c in _c}))
             except Exception:
                 pass
         return (min(rng), max(rng)) if rng else None

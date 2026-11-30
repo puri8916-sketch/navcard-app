@@ -89,6 +89,18 @@ def setup(store):
     return {"db": db, "days": days, "signer": signer, "pngs": pngs, "sig": signer.get("png")}
 
 
+def _default_start(d0, days, nos):
+    """first tab day of this closing: the file's first day, widened back to the day after the last saved tab when days
+    were skipped (weekend) — tabs that already hold cards of this file belong to this closing, so saving them (or
+    re-opening the page after saving) keeps the start at the same day (28-30, not 30)"""
+    mine = [d for d, t in days.items() if any(c.get("no") in nos for c in (t or {}).get("cards", []))]
+    last = max((d for d in days if d < d0 and d not in mine), default=None)
+    start0 = date.fromisoformat(d0)
+    if last and 1 < (start0 - date.fromisoformat(last)).days <= 10:
+        start0 = date.fromisoformat(last) + timedelta(days=1)
+    return min([start0] + [date.fromisoformat(d) for d in mine if d <= d0 and (start0 - date.fromisoformat(d)).days <= 10])
+
+
 def step1(ctx, files):
     """files = [(name, xlsx bytes), ...] — one or more ReportCardIsClosedDaily exports (e.g. a weekend)."""
     db, days, signer = ctx["db"], ctx["days"], ctx["signer"]
@@ -114,10 +126,7 @@ def step1(ctx, files):
     if cards:
         # which tab days does this file cover? the file's own range, widened back to the day after the
         # last saved tab when days were skipped (weekend / days not closed)
-        last = max((d for d in days if d < d0), default=None)
-        start0 = date.fromisoformat(d0)
-        if last and 1 < (start0 - date.fromisoformat(last)).days <= 10:
-            start0 = date.fromisoformat(last) + timedelta(days=1)
+        start0 = _default_start(d0, days, {c["no"] for c in cards})
         c1, c2 = st.columns(2)
         ds = c1.date_input("แท็บตั้งแต่วันที่", value=start0, key=f"rep_ds_{k}", format="DD/MM/YYYY")
         de = c2.date_input("ถึงวันที่", value=date.fromisoformat(d1), key=f"rep_de_{k}", format="DD/MM/YYYY")
