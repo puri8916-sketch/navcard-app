@@ -3234,6 +3234,10 @@ function psbBuild(rd, book, have){
   const haveAt=(dt,side)=>have.some(m=>m.datetime===dt&&/^PTT/.test(side==='to'?m.to:m.from));
   const pttBerth=(list,l,side)=> (list.filter(x=>x.dt===l.dt).length>1||haveAt(l.dt,side)) ? 'PTT-' : 'PTT-A';
   const lastPtt=new Map();
+  const agentOf=l=>{ const reg=psbShip(l.ship); return (rd.legs.find(x=>x.ship===l.ship&&x.agent)||{}).agent||(reg&&reg.agent)||''; };
+  /* เติมน้ำมัน PTT: the ship's own agent goes in (owner 30 Nov 2026) — left empty when it comes from / goes to a berth inside the port
+     (SOUTHERN, TOWN … = a berth the PSB file doesn't name: psbBerth '' ) */
+  const pttAgent=(l,a,b)=>(a&&b)?agentOf(l):'';
   for(const l of rd.legs){
     if(l.src==='in') out.push(mk(l,{type:'IN', datetime:inAdj(l.dt), to:l.berth, agent:l.agent}));
     else if(l.src==='out') out.push(mk(l,{type:'OUT', datetime:l.dt, from:l.berth, agent:l.agent}));
@@ -3246,11 +3250,11 @@ function psbBuild(rd, book, have){
       if(l.to==='PTT'&&l.from!=='PTT'){ const b=pttBerth(pttIn,l,'to'); lastPtt.set(l.ship,b);
         const reg=psbShip(l.ship);
         if(l.from==='SEA'||!l.from&&/HIGH/i.test(l.fromRaw)) out.push(mk(l,{type:'IN', datetime:l.dt, to:b, agent:(rd.legs.find(x=>x.ship===l.ship&&x.agent)||{}).agent||(reg&&reg.agent)||''}));
-        else out.push(mk(l,{type:'SHIFT', datetime:l.dt, from:l.from, to:b})); }
+        else out.push(mk(l,{type:'SHIFT', datetime:l.dt, from:l.from, to:b, agent:pttAgent(l,l.from,b)})); }
       else if(l.from==='PTT'&&l.to!=='PTT'){ const b=lastPtt.get(l.ship)||pttBerth(pttOut,l,'from'); lastPtt.delete(l.ship);
         const reg=psbShip(l.ship);
         if(l.to==='SEA') out.push(mk(l,{type:'OUT', datetime:l.dt, from:b, agent:(rd.legs.find(x=>x.ship===l.ship&&x.agent)||{}).agent||(reg&&reg.agent)||''}));
-        else out.push(mk(l,{type:'SHIFT', datetime:l.dt, from:b, to:l.to})); }
+        else out.push(mk(l,{type:'SHIFT', datetime:l.dt, from:b, to:l.to, agent:pttAgent(l,b,l.to)})); }
       else skip.push({l,why:'อ่านเส้นทางไม่ได้'});
     }
   }
