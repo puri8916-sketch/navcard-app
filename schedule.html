@@ -1646,6 +1646,7 @@ function gMove0(dir, whole){
   layChange(rows,{li:j,c:p.c});
 }
 function gInsBlank(){ const p=gPos(); if(!p) return toast('เลือกช่องในแถวก่อน'); const rows=curLayRows(); rows.splice(p.li,0,['','','+']); layChange(rows,{li:p.li+1,c:p.c}); }
+function gInsBelow(){ const p=gPos(); if(!p) return toast('เลือกช่องในแถวก่อน'); const rows=curLayRows(); rows.splice(p.li+1,0,['','','+']); layChange(rows,{li:p.li,c:p.c}); }
 function gDelBlank(){ const p=gPos(); if(!p) return; const rows=curLayRows();
   const k = rows[p.li] && isBlankR(rows[p.li]) ? p.li : (p.li>0 && isBlankR(rows[p.li-1]) ? p.li-1 : -1);
   if(k<0) return toast('ไม่มีแถวว่างตรงนี้'); rows.splice(k,1); layChange(rows, p.c!==null?{li:k<p.li?p.li-1:p.li,c:p.c}:null); }
@@ -1666,7 +1667,7 @@ function mtbOpen(menu){ menu.querySelectorAll('.mtb-pal').forEach(p=>p.hidden=tr
 function mtbToggle(menu, which){ menu.querySelectorAll('.mtb-pal').forEach(p=>p.hidden = p.dataset.pal!==which || !p.hidden); }
 const GM=$('gmenu');
 const TOUCH=matchMedia('(hover:none) and (pointer:coarse)').matches;   /* phones / tablets */
-GM.innerHTML=[['colors'],['-'],['cut','ตัด','Ctrl+X'],['copy','คัดลอก','Ctrl+C'],['paste','วาง','Ctrl+V'],['insblank','แทรกแถว (เพิ่มแถว)',''],['delblank','ลบแถว',''],['clear','ลบ','Delete'],['selall','เลือกทั้งหมด','Ctrl+A'],['-'],['auto','จัดอัตโนมัติ','']]
+GM.innerHTML=[['colors'],['-'],['cut','ตัด','Ctrl+X'],['copy','คัดลอก','Ctrl+C'],['paste','วาง','Ctrl+V'],['insblank','เพิ่มแถวบน',''],['insbelow','เพิ่มแถวล่าง',''],['delblank','ลบแถว',''],['clear','ลบ','Delete'],['selall','เลือกทั้งหมด','Ctrl+A'],['-'],['auto','จัดอัตโนมัติ','']]
   .map(x=>x[0]==='-'?'<hr>':x[0]==='colors'?mtbHTML('data-gcol',{bold:true}):`<button type="button" data-gm="${x[0]}"><span>${x[1]}</span><kbd>${x[2]}</kbd></button>`).join('');
 function hideGMenu(force){ if(TOUCH && !force){ GM.querySelectorAll('.mtb-pal').forEach(p=>p.hidden=true); return; } GM.hidden=true; }   /* touch: the bottom bar stays while working */
 G.addEventListener('mousedown',()=>{ GSEP=null; });
@@ -1691,7 +1692,7 @@ GM.addEventListener('click',async e=>{
   const b=e.target.closest('[data-gm]'); if(!b) return; hideGMenu(); const a=b.dataset.gm;
   if(a==='undo'){ gUndo(); return; } if(a==='redo'){ gRedo(); return; }
   if(a==='selall'){ gSelAll(); return; } if(a==='copyall'){ gCopyAll(); return; }
-  const lay={mvup:()=>gMove(-1),mvdown:()=>gMove(1),rowup:()=>gMove(-1,true),rowdown:()=>gMove(1,true),insblank:gInsBlank,delblank:gDelBlank,auto:gAuto}[a];
+  const lay={mvup:()=>gMove(-1),mvdown:()=>gMove(1),rowup:()=>gMove(-1,true),rowdown:()=>gMove(1,true),insblank:gInsBlank,insbelow:gInsBelow,delblank:gDelBlank,auto:gAuto}[a];
   if(lay){ lay(); GSEP=null; return; }
   GSEP=null;
   const mvs=[...new Map(gTargets().map(mvOf).filter(Boolean).map(m=>[m.id,m])).values()];
