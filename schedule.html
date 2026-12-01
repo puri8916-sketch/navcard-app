@@ -1111,9 +1111,8 @@ function halfHTML(side, m, o){
     const typ = m.type==='SHIFT' ? `<span class="kind c-shift">ย้าย</span>` : '';
     for(const f of F){
       if(f==='no'){ const lt=+m.late; h+=`<td class="no${lt?' lt':''}${mid}">${lt?'พ':(o.no??'')}${o.pin?`<button type="button" class="pinb" data-gpin="${m.id}" title="จัดวางเอง — ไม่ย้ายตามเวลา (กดเพื่อให้จัดอัตโนมัติ)" aria-label="ปลดหมุด">📌</button>`:''}</td>`; continue; }   /* number only — clicking it no longer makes the ship พ */
-      const need = f==='pilot' && !m.pilot ? ' need' : '';
       const fc = fcOf(m,f), fv=fieldVal(m,f,side), rr = f==='berth' ? frRanges(m,'berth',String(fv||'')) : [];
-      const st=fStyle(m,f);
+      const st=fStyle(m,f), need = !String(fv??'').trim() ? ' need' : '';   /* every empty cell of a ship is masked, like Pilot (owner 1 Dec 2026) */
       let cell = inputHTML(m.id,f,side,fv,`data-base="${o.base}"${st}${rr.length?' data-rt="1"':''}`);
       if(rr.length) cell=`<div class="rt">${cell}<span class="rto" aria-hidden="true"${st}>${richHTML(String(fv),rr)}</span></div>`;   /* coloured letters drawn over the cell; typing shows the plain text */
       if(f==='ship') h+=`<td class="shipc">${cell}</td>`;
@@ -1366,6 +1365,7 @@ window.addEventListener('resize',hidePop);
 
 /* ---------- grid events ---------- */
 const G=$('grid');
+G.addEventListener('input',e=>{ const i=e.target; if(!i.dataset || i.dataset.draft || !i.dataset.k || i.dataset.f==='ship') return; const td=i.closest('td'); if(td) td.classList.toggle('need',!i.value.trim()); });   /* mask follows typing */
 G.addEventListener('focusin',e=>{ const i=e.target.closest('input'); if(!i) return; i.select(); hidePop();   // the list opens when typing
   if(i.dataset.gr!==undefined && !gDrag && !gQuiet){ const r=+i.dataset.gr, c=+i.dataset.gc, R=grect();
     const inside=R && r>=R.r0 && r<=R.r1 && c>=R.c0 && c<=R.c1; if(!GSEL || !(inside && (gmulti()||gRight))) { if(!(GSEL && GSEL.r1===r && GSEL.c1===c)) gSet(r,c,false); } } });
