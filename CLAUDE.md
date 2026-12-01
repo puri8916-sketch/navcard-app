@@ -41,6 +41,7 @@ Songkhla pilot web app "SKP·Port Premium" (Streamlit Cloud, deploys from `main`
 - Sync: the sheet's clock is the version (device clocks differ). Board saves carry `base`; on conflict the server returns its table and the page does a 3-way cell merge (latest editor wins per cell). Log sync: last write to arrive wins, server-stamped.
 - Mobile: right-click menus become a bottom toolbar (`body.touch .mbar`).
 - ปิดการ์ด: file name/e-mail subject use the closing date range (e.g. `การ์ดประจำวันที่ 21-23 พ.ย. 69 (รวม).pdf`, subject `รายงานการปิดการ์ดนำร่อง วันที่ 21-23 พ.ย. 2569`, To: พี่ปลา การเงินนำร่อง); download + e-mail box stay until the menu changes; single card PDFs can be added to the upload.
+- สมุด ลำดับการปิด: closing rounds restart each month; the month box next to ลำดับการปิด (always shown) is the closing month — pick it before typing, the number keeps it on the card (`cnMon`, optional; cards without it = ATD month); filter, next-number hint and SGZ fill work within that month; a month badge shows after each number (owner 1 Dec 2026).
 - สมุด: SGZ card No. typed on the first ship of a closing sequence (18/1) fills the later ones by their /n; LOA > 173 m → LOA (m) from the ×3.2808 calculator + Remark "เรือยาวเกินกำหนด …" (warn if not in calculator); shifts can be re-ordered (⠿ / ▲▼).
 - จัดตาราง toolbar: ปริ้น (dark green), ดาวน์โหลด PDF + นำเข้าตารางPSB (dark red, white text), Email (light blue) copies the e-mail list (⚙ edits it, stored in sync `prefs/mailTo`).
 

@@ -114,6 +114,7 @@ table.log{--f-sheet:"LogTimes","Times New Roman",Times,"Tahoma","Leelawadee UI",
 .log tbody tr:is(.main,.shift) td:nth-child(1),.log thead tr:not(.grp) th:nth-child(1){position:sticky;left:0;z-index:1;min-width:150px;max-width:150px}
 .log tbody tr:is(.main,.shift) td:nth-child(2),.log thead tr:not(.grp) th:nth-child(2){position:sticky;left:150px;z-index:1;box-shadow:inset -2px 0 0 var(--line)}
 .log thead th:nth-child(4),.log thead th:nth-child(5){min-width:112px}
+.cnmon{font-size:12px;color:var(--muted);margin-left:4px;white-space:nowrap}
 /* A: ลำดับการปิด/✓ปิด always visible on the right; status stripe in front of each row */
 @media (min-width:641px){.log tbody tr.main td:last-child,.log thead tr:not(.grp) th:last-child{position:sticky;right:0;z-index:1;box-shadow:inset 2px 0 0 var(--line)}}
 .log tbody tr.main.st-ok td:first-child{box-shadow:inset 5px 0 0 #2e9d5b}
@@ -503,7 +504,7 @@ body.ay-mode #view-log,body.ay-mode #view-ves,body.ay-mode #view-cfg,body.ay-mod
         <button type="button" data-v="day" aria-pressed="true">วันที่เลือก</button>
         <button type="button" data-v="all" aria-pressed="false">ทุกวัน</button>
       </div>
-      <label class="cfwrap" for="cf">ลำดับการปิด<input id="cf" type="search" placeholder=" " autocomplete="off"></label><select id="cfMon" class="cfmon" hidden aria-label="เดือนของลำดับการปิด"></select>
+      <label class="cfwrap" for="cf">ลำดับการปิด<input id="cf" type="search" placeholder=" " autocomplete="off"></label><select id="cfMon" class="cfmon" aria-label="เดือนของรอบปิด (เลือกก่อนกรอกลำดับ)" title="เดือนของรอบปิด — เลือกก่อนกรอกลำดับ เลขที่กรอกจะเป็นของเดือนนี้"></select>
       <button class="linkbtn" id="clearF" type="button" hidden>ล้างตัวกรอง</button>
       <span class="hint" id="resN"></span>
       <div class="daysum" id="daySum" aria-live="polite"></div>
@@ -813,8 +814,8 @@ function renderLog0(){if(window.__ONLY__==="ay")setTimeout(renderAy,0);requestAn
   $("sShift").textContent=calls.reduce((n,c)=>n+(c.shifts?.length||0),0);
   $("sOk").textContent=calls.filter(c=>c.status==="ปิดการเงิน").length;
   $("openN").textContent=allCalls.filter(isOpen).length;
-  {const sel=$("cfMon");sel.hidden=!closeF;if(closeF){const ms=new Set(allCalls.filter(c=>c.date&&String(c.closeNo||"").trim()).map(cnMonth));ms.add(curDate.slice(0,7));if(cfMonV&&cfMonV!=="*")ms.add(cfMonV);
-    const opts=[["*","ทุกเดือน"],...[...ms].sort().reverse().map(k=>[k,`${TH_MS[+k.slice(5,7)-1]} ${String((+k.slice(0,4)+543)%100).padStart(2,"0")}`])];
+  {const sel=$("cfMon");sel.hidden=false;{const ms=new Set(allCalls.filter(c=>c.date&&String(c.closeNo||"").trim()).map(cnMonOf));ms.add(curDate.slice(0,7));if(cfMonV&&cfMonV!=="*")ms.add(cfMonV);
+    const opts=[["*","ทุกเดือน"],...[...ms].sort().reverse().map(k=>[k,monTxt(k)])];
     const html=opts.map(([v,t])=>`<option value="${v}">${t}</option>`).join("");if(sel.dataset.h!==html){sel.innerHTML=html;sel.dataset.h=html}sel.value=cfMonV||"*"}}
   const base=scope==="all"?allCalls:calls;
   const rows=base.filter(c=>matchQ(c)&&matchS(c)&&matchC(c)).sort((a,b)=>closeF?cnCompare(a,b):scope==="all"?(b.date||"").localeCompare(a.date||"")||(a.t||0)-(b.t||0):(a.t||0)-(b.t||0));
@@ -934,9 +935,12 @@ $("logBody").addEventListener("pointerdown",e=>{
 function cnParts(v){const m=String(v||"").trim().match(/^(.*?)\s*\/\s*(\d+)\s*$/);return m?{p:m[1].trim(),n:+m[2]}:null}
 /* month of a card for ลำดับการปิด: the month it sailed (ATD); not sailed yet → the month of its page */
 function cnMonth(c){const t=wParse(c.atd||(c.pilotOut==="-CAP-"?c.capOut:""),c.date);return t?t.iso.slice(0,7):(c.date||"").slice(0,7)}
-/* month the ลำดับการปิด was typed (cnAt), local time — a card numbered today shows in this month's list even if it sailed earlier */
-function cnAtMonth(c){if(!c.cnAt)return "";const d=new Date(c.cnAt);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")}
-function matchC(c){if(!closeF)return true;const v=String(c.closeNo||"").trim();if(!v)return false;if(cfMonV&&cfMonV!=="*"&&cnMonth(c)!==cfMonV&&cnAtMonth(c)!==cfMonV)return false;
+/* month of the closing round a number belongs to (owner 1 Dec 2026): picked in the month box next to ลำดับการปิด before typing
+   and kept with the card (cnMon); cards numbered before that use the month the ship sailed */
+const cnMonOf=c=>c.cnMon||cnMonth(c);
+const cfPick=()=>cfMonV&&cfMonV!=="*"?cfMonV:"";
+const monTxt=k=>`${TH_MS[+k.slice(5,7)-1]} ${String((+k.slice(0,4)+543)%100).padStart(2,"0")}`;
+function matchC(c){if(!closeF)return true;const v=String(c.closeNo||"").trim();if(!v)return false;if(cfPick()&&cnMonOf(c)!==cfPick())return false;
   if(closeF.includes("/"))return v.replace(/\s+/g,"").toUpperCase().startsWith(closeF.replace(/\s+/g,"").toUpperCase());
   const pp=cnParts(v);return pp?pp.p.toUpperCase()===closeF.toUpperCase():v.toUpperCase()===closeF.toUpperCase()}
 /* card No. typed on the first ship of a closing sequence (e.g. 18/1 → SGZ354/70): the later ships of the same sequence and month
@@ -944,9 +948,9 @@ function matchC(c){if(!closeF)return true;const v=String(c.closeNo||"").trim();i
 async function fillJobs(c){
   const m=String(c.job||"").trim().match(/^(.*?)(\d+)\s*\/\s*(\d+)$/), cp=cnParts(c.closeNo);
   if(!m||!cp||!db)return 0;
-  const mon=cnMonth(c), P=cp.p.toUpperCase(), todo=[];
+  const mon=cnMonOf(c), P=cp.p.toUpperCase(), todo=[];
   for(const x of allCalls){ if(x.id===c.id)continue; const xp=cnParts(x.closeNo);
-    if(!xp||xp.p.toUpperCase()!==P||xp.n<=cp.n||cnMonth(x)!==mon)continue;
+    if(!xp||xp.p.toUpperCase()!==P||xp.n<=cp.n||cnMonOf(x)!==mon)continue;
     if(String(x.job||"").trim()&&!/^SGZ\s*\/\s*\d*$/i.test(x.job))continue;   /* a card No. already typed stays */
     todo.push({x,job:m[1]+(+m[2]+xp.n-cp.n)+"/"+m[3]}); }
   for(const {x,job} of todo){ const {id,...d}=x; try{await db.collection("calls").doc(id).set({...d,job,updated:Date.now()})}catch(e){} }
@@ -960,16 +964,17 @@ function cnSummary(rows){
   const dup=pp.length-nums.length;
   return {txt:` · ${pre}/${lo}–${pre}/${hi}`,miss:miss.length?` · ไม่มี ${miss.map(n=>pre+"/"+n).join(", ")}`:"",dup:dup>0?` · เลขซ้ำ ${dup}`:""};
 }
-function nextCloseNo(){
-  let best=null;for(const c of allCalls){const pp=cnParts(c.closeNo);if(!pp)continue;const u=c.cnAt||0;if(!best||u>best.u)best={p:pp.p,u}}
-  if(!best)return "";let max=0;for(const c of allCalls){const pp=cnParts(c.closeNo);if(pp&&pp.p===best.p)max=Math.max(max,pp.n)}
+function nextCloseNo(mon){
+  const inM=c=>!mon||cnMonOf(c)===mon;
+  let best=null;for(const c of allCalls){const pp=cnParts(c.closeNo);if(!pp||!inM(c))continue;const u=c.cnAt||0;if(!best||u>best.u)best={p:pp.p,u}}
+  if(!best)return "";let max=0;for(const c of allCalls){const pp=cnParts(c.closeNo);if(pp&&pp.p===best.p&&inM(c))max=Math.max(max,pp.n)}
   return best.p+"/"+(max+1);
 }
 async function saveCloseNo(c,val,nextId){
   val=val.trim();if(val===(c.closeNo||"")){if(nextId)focusRow(nextId);return}
   if(!canWrite||!db)return;
   const {id,...rest}=c;focusAfter=nextId||null;
-  try{await db.collection("calls").doc(id).set({...rest,closeNo:val,cnAt:val?Date.now():0})}catch(e){toast("บันทึกลำดับการปิดไม่สำเร็จ ("+(e.code||"error")+")")}
+  try{await db.collection("calls").doc(id).set({...rest,closeNo:val,cnAt:val?Date.now():0,cnMon:val?(cfPick()||c.cnMon||""):""})}catch(e){toast("บันทึกลำดับการปิดไม่สำเร็จ ("+(e.code||"error")+")")}
 }
 function focusRow(id){const i=$("logBody").querySelector(`input[data-cid="${id}"]`);if(i){i.focus();i.select?.()}}
 function closeCell(c,rows,idx){
@@ -979,10 +984,11 @@ function closeCell(c,rows,idx){
       onclick:e=>e.stopPropagation(),onkeydown:e=>{e.stopPropagation();
         if(e.key==="Enter"){e.preventDefault();if(!inp.value.trim()&&inp.placeholder)inp.value=inp.placeholder;const nx=rows.slice(idx+1).find(r=>!r.closeNo);inp.dataset.done="1";saveCloseNo(c,inp.value,nx?.id)}
         else if(e.key==="Escape"){inp.value=c.closeNo||"";inp.blur()}},
-      onfocus:()=>{if(!inp.value)inp.placeholder=nextCloseNo()},
+      onfocus:()=>{if(!inp.value)inp.placeholder=nextCloseNo(cfPick()||cnMonth(c))},
       onblur:()=>{inp.placeholder="";if(inp.dataset.done){delete inp.dataset.done;return}saveCloseNo(c,inp.value)}});
     wrap.append(inp);
   }else if(c.closeNo)wrap.append(el("span",{class:"val"},hl(c.closeNo)));
+  if(String(c.closeNo||"").trim())wrap.append(el("span",{class:"cnmon",title:"เดือนของรอบปิด"},TH_MS[+cnMonOf(c).slice(5,7)-1]||""));
   if(canWrite&&db&&!markMode){
     // click to toggle ปิดการเงิน right in the table
     const on=c.status==="ปิดการเงิน";
@@ -1815,7 +1821,7 @@ $("edSave").onclick=async()=>{
   const keptS=shifts.filter(s=>s.order||s.pilot||s.fromBerth||s.berth||s.draught||s.agent||s.remark);
   const data={date:editing?.date||curDate,by:beYY(editing?.date||curDate),fy:fyYY(editing?.date||curDate),job:/^SGZ\s*\/\s*\d*$/i.test(g("fJob"))?"":g("fJob"),vessel,from:g("fFrom"),loa:g("fLoa"),loaM:g("fLoaM"),lbp:g("fLbp"),ng:editing?.ng||"",agent:g("fAgent"),
     eta:timeOf(g("fEta")),order:timeOf(g("fOrder")),invIn:$("invIn").checked||invSplit(g("fEta")).inv||invSplit(g("fOrder")).inv,pilotIn:pIn.p,capIn:pIn.p==="-CAP-"?(pIn.t||g("fCapIn")):"",berth:g("fBerth"),draughtIn:g("fDraughtIn"),
-    atd:timeOf(g("fAtd")),invOut:$("invOut").checked||invSplit(g("fAtd")).inv,paknam:editing?.paknam||"",...(editing?.sms?{sms:editing.sms}:{}),pilotOut:pOut.p,capOut:pOut.p==="-CAP-"?(pOut.t||g("fCapOut")):"",draughtOut:g("fDraughtOut"),agentOut:g("fAgentOut")||g("fAgent"),remark:g("fRemark"),status,closeNo:g("fCloseNo"),cnAt:g("fCloseNo")!==(editing?.closeNo||"")?(g("fCloseNo")?Date.now():0):(editing?.cnAt||0),
+    atd:timeOf(g("fAtd")),invOut:$("invOut").checked||invSplit(g("fAtd")).inv,paknam:editing?.paknam||"",...(editing?.sms?{sms:editing.sms}:{}),pilotOut:pOut.p,capOut:pOut.p==="-CAP-"?(pOut.t||g("fCapOut")):"",draughtOut:g("fDraughtOut"),agentOut:g("fAgentOut")||g("fAgent"),remark:g("fRemark"),status,closeNo:g("fCloseNo"),cnAt:g("fCloseNo")!==(editing?.closeNo||"")?(g("fCloseNo")?Date.now():0):(editing?.cnAt||0),cnMon:!g("fCloseNo")?"":g("fCloseNo")!==(editing?.closeNo||"")?(cfPick()||editing?.cnMon||""):(editing?.cnMon||""),
     shifts:keptS.map(({_o,...x})=>x),t:editing?.t||Date.now(),updated:Date.now(),marks:remapShiftMarks(editing?.marks,keptS.map(s=>s._o))};
   $("edSave").disabled=true;
   try{
