@@ -1275,7 +1275,10 @@ function wordRows(from,to){
     const shAll=(c.shifts||[]).map((s,i)=>({i,t:inP(sh[i])?(s.pilot==="-CAP-"?"-CAP-":sh[i].txt):(carry&&sh[i]&&sh[i].iso<from?(s.pilot==="-CAP-"?"-CAP-":sh[i].txt):"-"),old:!inP(sh[i])&&carry&&!!sh[i]&&sh[i].iso<from,from:s.fromBerth||"",to:s.berth||""})).filter(x=>x.t!=="-");
     // legs of this call that belong in this report (used to remember what was sent)
     const legs={in:tin!=="-"&&!tinOld&&!carry,out:!!tout&&tout!=="-",sh:shAll.filter(x=>x.t!=="-"&&!x.old).map(x=>x.i)};
-    const key=carry?"!"+eT.key+String(c.t||0).padStart(14,"0"):inLeg&&eT?"1"+eT.key:"0"+firstIn+String(c.t||0).padStart(14,"0");
+    /* older ships first (owner 1 Dec 2026): every ship that arrived before the period (last month's ships still in port, or
+       leaving / shifting in this period) comes first, oldest arrival first; then the ships arriving in the period by ETA */
+    const old=!inLeg&&eT&&eT.iso<from;
+    const key=old?"!"+eT.key+String(c.t||0).padStart(14,"0"):inLeg&&eT?"1"+eT.key:"0"+firstIn+String(c.t||0).padStart(14,"0");
     // what was already sent (each "บันทึกว่าส่งแล้ว" adds a batch): every batch keeps its own row; legs filled in later go to a new row at the end
     const batches=c.sms?(c.sms.b||[c.sms]):[],seen={in:false,out:false,sh:[]},parts=[];
     for(const b of batches){const p={in:!!b.in&&legs.in&&!seen.in,out:!!b.out&&legs.out&&!seen.out,sh:legs.sh.filter(i=>(b.sh||[]).includes(i)&&!seen.sh.includes(i)),at:b.at||0};
