@@ -804,7 +804,11 @@ function longDate(ymd){ const [y,m,d]=ymd.split('-').map(Number); return `${d} $
 function shortDate(ymd){ const [y,m,d]=ymd.split('-').map(Number); return `${d}/${m}`; }
 function cutHM(){ return S.settings.cutoff.replace(':',''); }
 function win(D){ return [`${D} ${S.settings.cutoff}`, `${addDays(D,1)} ${S.settings.cutoff}`]; }
-function inWin(m,D){ const [a,b]=win(D); return m.datetime>=a && m.datetime<b; }
+/* a ship typed into a table whose time belongs to another day stays in that table (owner 2 Dec 2026: a ship jumping to another
+   day's table looks lost) — kept in the ship's note JSON as day; เรือเพิ่ม (พ) always go by time */
+function dayOv(m){ return +m.late ? '' : (noteObj(m).day||''); }
+function tableDay(m){ return dayOv(m) || schedOf(m.datetime); }
+function inWin(m,D){ const o=dayOv(m); if(o) return o===D; const [a,b]=win(D); return m.datetime>=a && m.datetime<b; }
 function schedOf(dt){ const d=dt.slice(0,10), hm=dt.slice(11).replace(':',''); return hm>=cutHM()? d : addDays(d,-1); }
 function fmtT(dt){ if(!dt) return ''; return `${+dt.slice(8,10)}-${dt.slice(11,13)}${dt.slice(14,16)}`; }
 function minutes(dt){ const [d,t]=dt.split(' '); const [y,m,dd]=d.split('-').map(Number); const [h,mi]=t.split(':').map(Number); return Date.UTC(y,m-1,dd,h,mi)/60000; }
@@ -1262,7 +1266,8 @@ function onCellChange(inp){
   else if(f==='t'){ const dt=parseTime(v,base); if(!dt){ inp.classList.add('bad'); return toast('อ่านเวลาไม่ได้ พิมพ์ 0630 หรือ 27-0630'); }
     if(dt!==m.datetime) SPQ.add(m.id);   /* goes to its place by time when you leave the row */
     if(m.type==='IN' && (!m.pob || m.pob===m.datetime)) m.pob=dt; m.datetime=dt;
-    const sd=schedOf(dt); if(sd!==base) toast(`เวลา ${fmtT(dt)} อยู่รอบ ${shortDate(sd)} — ย้ายไปตารางนั้นแล้ว`); }
+    const sd=schedOf(dt); if(+m.late){ if(sd!==base) toast(`เวลา ${fmtT(dt)} อยู่รอบ ${shortDate(sd)} — ย้ายไปตารางนั้นแล้ว`); }
+    else { const here=dayOv(m)||base; setDay(m, sd!==here?here:''); if(sd!==here) toast(`เวลา ${fmtT(dt)} เป็นของรอบ ${shortDate(sd)} — ยังอยู่ตารางนี้`); } }
   else if(f==='pob'){ if(!v){ m.pob=m.datetime; } else { const dt=parseTime(v,base); if(!dt){ inp.classList.add('bad'); return toast('อ่านเวลา POB ไม่ได้'); } m.pob=dt; } }
   else if(f==='berth'){ if(side==='L') m.to=norm(v); else { const b=parseBerthR(v); m.type=b.type; m.from=b.from; m.to=b.to; }
     if(S.mv.some(x=>x.id!==m.id && x.datetime===m.datetime && (x.type==='IN')===(m.type==='IN'))) SPQ.add(m.id); }   /* same time as other ships: order by berth */
@@ -1295,12 +1300,13 @@ async function commitDraft(p, fromBlur){
   if(side==='L'){ m.type='IN'; m.to=norm(q('berth').value)||s.berth||''; m.from='';
     const pv=q('pob').value.trim(); m.pob = pv ? (parseTime(pv,base)||dt) : dt; }
   else { const b=parseBerthR(q('berth').value||lastBerth(ship,dt)||s.berth||''); m.type=b.type; m.from=b.from; m.to=b.to; m.pob=''; }
-  if(!late) freezeDay(schedOf(dt));
+  const other = !late && schedOf(dt)!==S.D; if(other) setDay(m,S.D);   /* stays in this table */
+  if(!late) freezeDay(S.D);
   S.mv.push(m); gRecord(null,m); ensureShip(m); persist(m);
   const tr=sh.closest('tr[data-li]'), lay=layoutOf(S.D);
-  if(tr && lay && !late && schedOf(dt)===S.D){ const rows=curLayRows(); const li=+tr.dataset.li; if(rows[li]){ rows[li][side==='L'?0:1]=m.id; setLayout(S.D, rows); } }
-  if(!late) fixDay(schedOf(dt));
-  const sd=schedOf(dt); if(!late && sd!==S.D) toast(`บันทึกแล้ว · เวลา ${fmtT(dt)} อยู่ตารางวันที่ ${shortDate(sd)}`);
+  if(tr && lay && !late){ const rows=curLayRows(); const li=+tr.dataset.li; if(rows[li]){ rows[li][side==='L'?0:1]=m.id; setLayout(S.D, rows); } }
+  if(!late) fixDay(S.D);
+  if(other) toast(`บันทึกแล้ว · เวลา ${fmtT(dt)} เป็นของรอบ ${shortDate(schedOf(dt))} — เก็บไว้ในตารางนี้`);
   const wantNew = late ? (side==='L'?'lateL':'lateR') : (side==='L'?'newL':'newR');
   rerender(`${wantNew}:ship`);
   return true;
@@ -1466,6 +1472,7 @@ function paintRanges(text,ranges,a,b,col){ const cs=Array(text.length).fill('');
 function richHTML(text,ranges){ if(!ranges.length) return esc(text); let h='', k=0; for(const [a,b,c] of ranges.slice().sort((x,y)=>x[0]-y[0])){ if(a>k) h+=esc(text.slice(k,a)); h+=`<span style="color:${c}">${esc(text.slice(a,b))}</span>`; k=b; } return h+esc(text.slice(k)); }
 function fcOf(m,f){ return (noteObj(m).fc||{})[f]||''; }
 function fbOf(m,f){ return (noteObj(m).fb||{})[f]||''; }   /* 'b' bold · 'n' not bold (overrides a bold-by-default column) · '' default */
+function setDay(m,D){ const o=noteObj(m); if(D) o.day=D; else delete o.day; m.note=Object.keys(o).length?JSON.stringify(o):''; }
 function setFb(m,f,v){ const o=noteObj(m), fb=o.fb||{}; if(v) fb[f]=v; else delete fb[f]; if(Object.keys(fb).length) o.fb=fb; else delete o.fb; m.note=Object.keys(o).length?JSON.stringify(o):''; }
 const fbCss=(m,f)=>{ const b=fbOf(m,f); return b==='b'?'font-weight:700;':b==='n'?'font-weight:400;':''; };
 const fStyle=(m,f)=>{ const c=fcOf(m,f), w=fbCss(m,f); return c||w?` style="${c?'color:'+c+';':''}${w}"`:''; };
@@ -3112,7 +3119,7 @@ $('impFile').addEventListener('change',async e=>{
     IMP=days; IMP.have=have; impCount(false); impShow();
   }catch(err){ P.innerHTML=`อ่านไฟล์ไม่ได้: ${esc(err.message||String(err))} <button class="btn tb" id="impX">ปิด</button>`; $('impX').onclick=()=>P.hidden=true; }
 });
-const impOwn=(m,D)=> +m.late ? schedOf(m.datetime)===addDays(D,-1) : schedOf(m.datetime)===D;   // rows shown on day D's table
+const impOwn=(m,D)=> +m.late ? schedOf(m.datetime)===addDays(D,-1) : tableDay(m)===D;   // rows shown on day D's table
 function impCount(replace){
   const days=IMP, sel=new Set(days.map(d=>d.D));
   const keep=replace ? IMP.have.filter(m=>![...sel].some(D=>impOwn(m,D))) : IMP.have;
