@@ -20,6 +20,11 @@ const list=async m=>{await p.evaluate(m=>{cfMonV=m;closeF='18';document.getEleme
 const nov=await list('2026-11'),dec=await list('2026-12');
 console.log(w,'nov has LATE NOV',nov.includes('LATE NOV'),'dec has',dec.includes('LATE NOV'));
 if(!nov.includes('LATE NOV')||!nov.includes('NOV OLD')||dec.includes('LATE NOV'))throw Error('month filter mixed');
-await list('2026-11');const badge=await p.locator('tr[data-id="x1"] .cnmon').first().textContent();if(badge!=='พ.ย.')throw Error('badge '+badge);
+await list('2026-11');const sv=await p.locator('tr[data-id="x1"] select.cnmon').inputValue();if(sv!=='2026-11')throw Error('month box '+sv);
+// change this one card's month in its own box → saved, moves to the Dec list, editor not opened
+await p.selectOption('tr[data-id="x1"] select.cnmon','2026-12');await p.waitForTimeout(600);
+if(await p.evaluate(()=>allCalls.find(c=>c.id==='x1').cnMon)!=='2026-12')throw Error('row month not saved');
+if(await p.locator('#sheet:not([hidden])').count())throw Error('editor opened');
+if(!(await list('2026-12')).includes('LATE NOV')||(await list('2026-11')).includes('LATE NOV'))throw Error('row month not applied');
 if(errs.length)throw Error(errs.join('|'));await p.close()}
 console.log('PASS');await b.close()})().catch(e=>{console.error('FAIL',e.message);process.exit(1)});
