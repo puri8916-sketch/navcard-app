@@ -237,7 +237,7 @@ mark{background:var(--warn-bg);color:inherit;border-radius:2px}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 22px}
 .two>.blk+.blk{border-top:0;padding-top:0;border-left:1px solid var(--line);padding-left:22px}
 label.f{display:flex;flex-direction:column;gap:2px;font-size:11.5px;color:var(--muted);min-width:0}
-label.f input{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:5px 8px;color:var(--ink);font-size:14px;width:100%;min-width:0;height:32px}
+label.f input,label.f select#fTow{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:5px 8px;color:var(--ink);font-size:14px;width:100%;min-width:0;height:32px}
 label.f input.mono,.srow input.mono{font-family:var(--f-mono)}
 label.f input:focus,.srow input:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 2px var(--accent-soft)}
 .hint{font-size:12px;color:var(--muted)}
@@ -683,6 +683,7 @@ body.ay-mode #view-log,body.ay-mode #view-ves,body.ay-mode #view-cfg,body.ay-mod
       <div class="g g6">
         <label class="f s3">Remark<input id="fRemark"></label>
         <label class="f">ลำดับการปิด<input id="fCloseNo" class="mono" autocomplete="off"></label>
+        <label class="f s3" title="เรือพ่วง (เช่น ENA LEGEND กับ EASTERN WB400) ที่ลงสมุดแยกกัน — รายงานSMS รวมเป็นแถวเดียว">พ่วงกับ (รายงานSMS)<select id="fTow"></select></label>
         <div class="stbox s2">สถานะการ์ด
           <div class="seg" id="fStatus">
             <button type="button" class="none" data-v="">ยังไม่ระบุ</button>
@@ -1315,16 +1316,15 @@ function wordRows(from,to){
   out.sort((a,b)=>a.key<b.key?-1:a.key>b.key?1:0);
   return out;
 }
-/* tug + barge (two log records) as one line of the report, like the owner's file: same arrival time, berth and agent,
-   sailing within 2 h of each other (or both not sailed) → "ENA LEGEND + EASTERN WB 400", the later sailing time */
-function wMerge(rows){const out=[],used=new Set(),mins=v=>{const m=v.match(/^(\d{4})-(\d\d)-(\d\d) (\d\d)(\d\d)$/);return m?Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5])/6e4:null};
+/* tug + barge logged as two records, marked "พ่วงกับ" in the form (either one) → one line "A + B" in the report, like the owner's file:
+   names by arrival, the later arrival and the later sailing time, shifts of both; a pair already logged as "A + B" is just one record */
+function wMerge(rows){const out=[],used=new Set();
   rows.forEach((r,i)=>{if(used.has(i))return;
-    const j=!r.one||!r.ek?-1:rows.findIndex((x,k)=>k>i&&!used.has(k)&&x.one&&x.ek===r.ek&&x.berth===r.berth&&x.agent===r.agent&&x.c.vessel!==r.c.vessel&&x.tin===r.tin&&
-      (!r.ak&&!x.ak||r.ak&&x.ak&&Math.abs(mins(r.ak)-mins(x.ak))<=120));
+    const j=!r.one?-1:rows.findIndex((x,k)=>k>i&&!used.has(k)&&x.one&&x.c.id!==r.c.id&&((r.c.towId&&r.c.towId===x.c.id)||(x.c.towId&&x.c.towId===r.c.id)));
     if(j<0){out.push(r);return}
-    const x=rows[j];used.add(j);const [a,b]=(r.ak||"")<=(x.ak||"")?[r,x]:[x,r],seen=new Set();
-    out.push({...r,c:{...r.c,vessel:a.c.vessel+" + "+b.c.vessel},tout:b.tout||a.tout,
-      shifts:[...r.shifts,...x.shifts].filter(s=>{const k=s.t+"|"+s.from+"|"+s.to;if(seen.has(k))return false;seen.add(k);return true})})});
+    const x=rows[j];used.add(j);const [a,b]=((r.ek||"")+(r.ak||""))<=((x.ek||"")+(x.ak||""))?[r,x]:[x,r],lateOut=(a.ak||"")>(b.ak||"")?a:b,seen=new Set();
+    out.push({...a,c:{...a.c,vessel:a.c.vessel+" + "+b.c.vessel},tin:b.tin,tinOld:b.tinOld,tout:lateOut.tout||a.tout||b.tout,
+      shifts:[...a.shifts,...b.shifts].filter(s=>{const k=s.t+"|"+s.from+"|"+s.to;if(seen.has(k))return false;seen.add(k);return true})})});
   return out}
 const wName=v=>String(v||"").replace(/\s*ทัก\s*\d*\s*ลำ/g,"").trim();   // "K T P 2 ทัก 2 ลำ" → "K T P 2"
 const isTime=v=>/^\d{1,2}-\d{4}$/.test(v);
@@ -1744,7 +1744,13 @@ async function nextJob(date){   // only the prefix "SGZ/70": the card number is 
   return {v:"SGZ/"+fyYY(date),caret:3};
 }
 
+/* พ่วงกับ: the other ship of a tug + barge pair (logged as two records, one line in รายงานSMS) — ships of the same / next / previous day */
+function fillTow(c){const sel=$("fTow"),d=(c&&c.date)||curDate,near=x=>x.date&&Math.abs(new Date(x.date)-new Date(d))<=864e5;
+  const cand=allCalls.filter(x=>x.id!==(c&&c.id)&&(near(x)||x.id===(c&&c.towId))).sort((a,b)=>(a.date+timeOf(a.eta)).localeCompare(b.date+timeOf(b.eta)));
+  sel.replaceChildren(el("option",{value:""},"— ไม่มี —"),...cand.map(x=>el("option",{value:x.id},`${x.vessel||"?"} · ${timeOf(x.eta)||beTab(x.date)}`)));
+  sel.value=(c&&c.towId&&cand.some(x=>x.id===c.towId))?c.towId:""}
 async function openEditor(c){
+  fillTow(c);
   editing=c||null;armedDel=false;$("edDelete").classList.remove("armed");$("edDelete").textContent="ลบรายการ";
   $("edTitle").textContent=c?((c.vessel||"แก้ไขรายการ")+" · "+beTab(c.date||curDate)):"เพิ่มเรือ · แท็บ "+beTab(curDate);
   $("edDelete").hidden=!c||!canWrite;$("edSave").disabled=!canWrite;
@@ -1848,7 +1854,7 @@ $("edSave").onclick=async()=>{
   const keptS=shifts.filter(s=>s.order||s.pilot||s.fromBerth||s.berth||s.draught||s.agent||s.remark);
   const data={date:editing?.date||curDate,by:beYY(editing?.date||curDate),fy:fyYY(editing?.date||curDate),job:/^SGZ\s*\/\s*\d*$/i.test(g("fJob"))?"":g("fJob"),vessel,from:g("fFrom"),loa:g("fLoa"),loaM:g("fLoaM"),lbp:g("fLbp"),ng:editing?.ng||"",agent:g("fAgent"),
     eta:timeOf(g("fEta")),order:timeOf(g("fOrder")),invIn:$("invIn").checked||invSplit(g("fEta")).inv||invSplit(g("fOrder")).inv,pilotIn:pIn.p,capIn:pIn.p==="-CAP-"?(pIn.t||g("fCapIn")):"",berth:g("fBerth"),draughtIn:g("fDraughtIn"),
-    atd:timeOf(g("fAtd")),invOut:$("invOut").checked||invSplit(g("fAtd")).inv,paknam:editing?.paknam||"",...(editing?.sms?{sms:editing.sms}:{}),pilotOut:pOut.p,capOut:pOut.p==="-CAP-"?(pOut.t||g("fCapOut")):"",draughtOut:g("fDraughtOut"),agentOut:g("fAgentOut")||g("fAgent"),remark:g("fRemark"),status,closeNo:g("fCloseNo"),cnAt:g("fCloseNo")!==(editing?.closeNo||"")?(g("fCloseNo")?Date.now():0):(editing?.cnAt||0),cnMon:!g("fCloseNo")?"":g("fCloseNo")!==(editing?.closeNo||"")?(cfPick()||editing?.cnMon||""):(editing?.cnMon||""),
+    towId:$("fTow").value||"",atd:timeOf(g("fAtd")),invOut:$("invOut").checked||invSplit(g("fAtd")).inv,paknam:editing?.paknam||"",...(editing?.sms?{sms:editing.sms}:{}),pilotOut:pOut.p,capOut:pOut.p==="-CAP-"?(pOut.t||g("fCapOut")):"",draughtOut:g("fDraughtOut"),agentOut:g("fAgentOut")||g("fAgent"),remark:g("fRemark"),status,closeNo:g("fCloseNo"),cnAt:g("fCloseNo")!==(editing?.closeNo||"")?(g("fCloseNo")?Date.now():0):(editing?.cnAt||0),cnMon:!g("fCloseNo")?"":g("fCloseNo")!==(editing?.closeNo||"")?(cfPick()||editing?.cnMon||""):(editing?.cnMon||""),
     shifts:keptS.map(({_o,...x})=>x),t:editing?.t||Date.now(),updated:Date.now(),marks:remapShiftMarks(editing?.marks,keptS.map(s=>s._o))};
   $("edSave").disabled=true;
   try{

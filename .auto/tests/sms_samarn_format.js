@@ -7,8 +7,10 @@ await p.addInitScript({path:R+'sync_client.js'});await p.goto('file://'+R+'pilot
 const r=await p.evaluate(async()=>{const n=Date.now();let k=0;const put=async d=>{k++;await SyncStore.put('calls','c'+k,{t:5000-k,updated:n,status:'',agent:'AG',...d})};
  await put({date:'2026-07-18',vessel:'OLD JULY',eta:'18-07-0700',berth:'SOUTHERN',shifts:[{order:'19-07-0900',fromBerth:'SOUTHERN',berth:'ANCH'},{order:'20-11-0800',fromBerth:'ANCH',berth:'MPP'}]});
  await put({date:'2026-11-14',vessel:'OLD NOV',eta:'14-11-1330',atd:'23-11-0900',berth:'MPP',shifts:[{order:'15-11-0900',fromBerth:'MPP',berth:'ANCH'}]});
- await put({date:'2026-11-01',vessel:'TUG ONE',eta:'01-11-1310',atd:'29-11-1000',berth:'SOUTHERN',agent:'GULF'});
+ await put({date:'2026-11-01',vessel:'TUG ONE',eta:'01-11-1300',atd:'29-11-1000',berth:'SOUTHERN',agent:'GULF'});
  await put({date:'2026-11-01',vessel:'BARGE TWO',eta:'01-11-1310',atd:'29-11-1015',berth:'SOUTHERN',agent:'GULF'});
+ await put({date:'2026-11-20',vessel:'NOT PAIR A',eta:'20-11-0900',atd:'20-11-1500',berth:'PSB-1',agent:'X'});
+ await put({date:'2026-11-20',vessel:'NOT PAIR B',eta:'20-11-0900',atd:'20-11-1530',berth:'PSB-1',agent:'X'});
  await put({date:'2026-11-30',vessel:'CAP SHIP',pilotIn:'-CAP-',capIn:'30-11-1200',atd:'30-11-1530',berth:'SAWAT'});
  await put({date:'2026-11-30',vessel:'LATE OUT',eta:'30-11-0630',atd:'30-11-1900',berth:'SAWAT'});
  await put({date:'2026-11-30',vessel:'EARLY OUT',eta:'30-11-0630',atd:'30-11-1600',berth:'PSB-4'});
@@ -18,13 +20,16 @@ const r=await p.evaluate(async()=>{const n=Date.now();let k=0;const put=async d=
  for(let i=0;i<24;i++)await put({date:'2026-11-18',vessel:'FILL '+i,eta:`18-11-${String(800+i).padStart(4,'0')}`,atd:'19-11-0100',berth:'PSB-1',
    shifts:i===22?[1,2,3,4].map(j=>({order:`18-11-${1500+j}`,fromBerth:'PSB-1',berth:'PSB-2'})):[]});
  await new Promise(r=>setTimeout(r,600));
+ await openEditor(allCalls.find(c=>c.vessel==='BARGE TWO'));const sel=document.getElementById('fTow');
+ const opt=[...sel.options].find(o=>o.textContent.startsWith('TUG ONE'));if(!opt)return {err:'TUG ONE not offered in พ่วงกับ'};sel.value=opt.value;document.getElementById('edSave').click();
+ await new Promise(r=>setTimeout(r,800));if(allCalls.find(c=>c.vessel==='BARGE TWO').towId!==opt.value)return {err:'towId not saved'};
  const rows=wordRows('2026-11-16','2026-11-30'),xml=wordDocXml(rows,'2026-11-16','2026-11-30');
  const disp=wMerge(rows).map(r=>[wName(r.c.vessel),r.tin+(r.tinOld?'*':''),r.tout,r.shifts.map(s=>s.t+(s.old?'*':'')).join(',')].join(' | '));
  // pages: split the document at page breaks, count table rows per page (minus the header row)
  const pages=xml.split('<w:pageBreakBefore/>').map(x=>(x.match(/<w:tr>/g)||[]).length-1);
  const fillX=xml.split('<w:pageBreakBefore/>').findIndex(x=>x.includes('FILL 22'));const shiftPg=xml.split('<w:pageBreakBefore/>').findIndex(x=>x.includes('18-1504'));
  return {disp,pages,fillX,shiftPg,counts:wordCounts(wMerge(rows))}});
-console.log(r.disp.join('\n'));console.log('pages',r.pages,'counts',JSON.stringify(r.counts));
+if(r.err)throw Error(r.err);console.log(r.disp.join('\n'));console.log('pages',r.pages,'counts',JSON.stringify(r.counts));
 const want=['OLD JULY | 18-7-0700* |  | 19-7-0900*,20-0800','TUG ONE + BARGE TWO | 1-1310* | 29-1015 | ','OLD NOV | 14-1330* | 23-0900 | 15-0900*'];
 want.forEach((w,i)=>{if(r.disp[i]!==w)throw Error(`row ${i+1}: ${r.disp[i]} ≠ ${w}`)});
 const idx=n=>r.disp.findIndex(x=>x.startsWith(n));
@@ -33,5 +38,6 @@ if(idx('CAP SHIP')!==r.disp.length-1)throw Error('arrival -CAP- not last');
 if(idx('K T P 2 |')<0)throw Error('ทัก 2 ลำ not dropped');
 const sp=r.disp.filter(x=>x.startsWith('SPLIT'));if(sp[0]!=='SPLIT | 17-1530 | เปลี่ยนเอเยน | '||!sp[1].startsWith('SPLIT | เปลี่ยนเอเยน | 24-1600'))throw Error('split pair order '+sp);
 if(r.pages.some(n=>n>32))throw Error('page over 32 lines');if(r.fillX!==r.shiftPg)throw Error('a ship split over two pages');
+if(idx('NOT PAIR A')<0||idx('NOT PAIR B')<0)throw Error('unmarked ships merged');
 if(r.pages.length<2)throw Error('expected 2 pages');
 if(errs.length)throw Error(errs.join('|'));console.log('PASS');await b.close()})().catch(e=>{console.error('FAIL',e.message);process.exit(1)});
