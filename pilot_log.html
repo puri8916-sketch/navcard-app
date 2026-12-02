@@ -1357,13 +1357,18 @@ function wRuns(text,o){ // split Thai / non-Thai like Word does (Thai runs carry
 const W_BORD='<w:tcBorders><w:top w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:left w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:right w:val="single" w:sz="4" w:space="0" w:color="auto"/></w:tcBorders>';
 const W_COLS=[709,2693,1701,1701,1701,1985];
 function wCell(i,text,o){o=o||{};
-  const tcPr=`<w:tcPr><w:tcW w:w="${W_COLS[i]}" w:type="dxa"/>${i<4&&!o.head?W_BORD:""}${i===5&&!o.head?'<w:vAlign w:val="center"/>':""}</w:tcPr>`;
+  const tcPr=`<w:tcPr><w:tcW w:w="${W_COLS[i]}" w:type="dxa"/>${i<4&&!o.head?W_BORD:""}${i===5&&!o.head?'<w:vAlign w:val="center"/>':o.vb?'<w:vAlign w:val="bottom"/>':""}</w:tcPr>`;
   const ind=o.head&&i===3?'<w:ind w:right="-107"/>':"";
   const jc=i===1&&!o.head?"":'<w:jc w:val="center"/>';
   const pPr=`<w:pPr>${ind}${jc}<w:rPr><w:rFonts w:asciiTheme="majorBidi" w:hAnsiTheme="majorBidi" w:cstheme="majorBidi"/><w:b/><w:bCs/><w:sz w:val="32"/><w:szCs w:val="32"/></w:rPr></w:pPr>`;
   return `<w:tc>${tcPr}<w:p>${pPr}${text?wRuns(text,o.run||{sz:32}):""}</w:p></w:tc>`;
 }
 const RED="EE0000";
+/* ship name too long for one line of its column → smaller letters (16 → 15 → 14 … pt) like the owner's file
+   ("ENA LEGEND + EASTERN WB 400" at 14 pt, aligned to the bottom); measured in Times bold at 16 pt, 230 pt fits */
+let wMeasure=null;
+function wNameSz(t){if(!wMeasure){wMeasure=document.createElement("canvas").getContext("2d");wMeasure.font='bold 16pt "Times New Roman","Liberation Serif",serif'}
+  const w=wMeasure.measureText(String(t)).width*0.75;for(const hp of [32,30,28,26,24,22])if(w*hp/32<=230)return hp;return 20}
 const wTime=v=>({run:{sz:32,color:(v==="-"||v==="-CAP-"||v===W_CHANGE)?RED:undefined}});
 function wTitle(period,page,first){
   return `<w:p><w:pPr>${first?"":"<w:pageBreakBefore/>"}<w:spacing w:before="120" w:after="120"/><w:ind w:right="-295"/><w:jc w:val="center"/><w:rPr><w:rFonts w:ascii="Angsana New" w:hAnsi="Angsana New"/><w:b/><w:bCs/><w:sz w:val="40"/><w:szCs w:val="40"/></w:rPr></w:pPr>`+
@@ -1395,7 +1400,7 @@ function wordDocXml(rows,from,to){
         if((i===2&&L.oldIn)||(i===3&&L.oldT))return wCell(i,v,{run:{sz:32,color:RED}});   // earlier date-time of a ship still in port
         if(i===2||i===3)return wCell(i,v,wTime(v));
         if(i===5&&v.startsWith("("))return wCell(i,v,{run:{color:"FF0000",szCs:24}});
-        if(i===1)return wCell(i,v,{run:{sz:32,color:"000000"}});
+        if(i===1){const hp=wNameSz(v);return wCell(i,v,{run:{sz:hp,color:"000000"},vb:hp<32})}
         return wCell(i,v);
       }).join("")+"</w:tr>";
     }
