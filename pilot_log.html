@@ -1285,14 +1285,14 @@ function wordRows(from,to){
     // ค้างท่า: arrived before the period, still not sailed out by its end, with a leg in the period → first in the table,
     // with its earlier arrival + earlier shifts shown in red (not counted)
     const carry=!inLeg&&eT&&eT.iso<from&&(!aT||aT.iso>to)&&(sh.some(inP)||inP(aT));
-    /* a ship that arrived before the period (owner's own SAMARN file, 1 Dec 2026): its arrival and all its earlier shifts are shown
-       in red (not counted), with the month when it is not the report's month (18-7-0700) */
-    const old=!inLeg&&eT&&eT.iso<from, mTxt=t=>t.iso.slice(0,7)===from.slice(0,7)?t.txt:t.day+"-"+(+t.iso.slice(5,7))+"-"+t.hm;
-    let tinOld=false;if(old&&!invIn(c)){tin=c.pilotIn==="-CAP-"?"-CAP-":mTxt(eT);tinOld=tin!=="-CAP-"}
+    /* a ship that arrived before the period: its arrival and all its earlier shifts are lines of the report with a red "-"
+       in place of the time (not counted; owner 3 Dec 2026 — earlier the old time itself was printed in red) */
+    const old=!inLeg&&eT&&eT.iso<from;
+    let tinOld=false;if(old&&!invIn(c)){tin=c.pilotIn==="-CAP-"?"-CAP-":"-";tinOld=tin!=="-CAP-"}
     const agent=(inLeg&&!invIn(c))?(c.agent||c.agentOut||""):(c.agentOut||c.agent||"");
     const firstIn=[eT,aT,...sh].filter(inP).map(t=>t.key).sort()[0]||c.date;
     // only shifts inside the report period (earlier ones were already sent in an earlier report)
-    const shAll=(c.shifts||[]).map((s,i)=>({i,t:inP(sh[i])?(s.pilot==="-CAP-"?"-CAP-":sh[i].txt):(old&&sh[i]&&sh[i].iso<from?(s.pilot==="-CAP-"?"-CAP-":mTxt(sh[i])):"-"),old:!inP(sh[i])&&old&&!!sh[i]&&sh[i].iso<from,from:s.fromBerth||"",to:s.berth||""})).filter(x=>x.t!=="-");
+    const shAll=(c.shifts||[]).map((s,i)=>({i,t:inP(sh[i])?(s.pilot==="-CAP-"?"-CAP-":sh[i].txt):"-",old:!inP(sh[i])&&old&&!!sh[i]&&sh[i].iso<from,from:s.fromBerth||"",to:s.berth||""})).filter(x=>x.t!=="-"||x.old);
     // legs of this call that belong in this report (used to remember what was sent)
     const legs={in:tin!=="-"&&!tinOld&&!carry,out:!!tout&&tout!=="-",sh:shAll.filter(x=>x.t!=="-"&&!x.old).map(x=>x.i)};
     /* older ships first (owner 1 Dec 2026): every ship that arrived before the period (last month's ships still in port, or
@@ -1392,6 +1392,7 @@ function wordDocXml(rows,from,to){
     const L=[String(no),wName(r.c.vessel),r.tin||"-",r.tout||"",r.berth,r.agent?`(${r.agent})`:""];L.oldIn=!!r.tinOld;g.push(L);
     for(const s of r.shifts){const S=["","","",s.t||"-",s.from,s.to];S.oldT=!!s.old;g.push(S)}
     groups.push(g)}
+  for(let k=0;k<5;k++)groups.push([["","","","","",""]]);   // 5 empty lines after the last ship, so the totals below never stand alone on a page (owner 3 Dec 2026)
   /* up to 32 lines a page; a ship (its line + its shift lines) is never split over two pages */
   const PER=32,pages=[];let pg=[];for(const g of groups){if(pg.length&&pg.length+g.length>PER){pages.push(pg);pg=[]}pg.push(...g)}if(pg.length||!pages.length)pages.push(pg);
   const per=wPeriod(from,to).title;let body="";

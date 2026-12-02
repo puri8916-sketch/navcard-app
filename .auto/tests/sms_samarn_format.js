@@ -30,11 +30,12 @@ const r=await p.evaluate(async()=>{const n=Date.now();let k=0;const put=async d=
  // pages: split the document at page breaks, count table rows per page (minus the header row)
  const pages=xml.split('<w:pageBreakBefore/>').map(x=>(x.match(/<w:tr>/g)||[]).length-1);
  const fillX=xml.split('<w:pageBreakBefore/>').findIndex(x=>x.includes('FILL 22'));const shiftPg=xml.split('<w:pageBreakBefore/>').findIndex(x=>x.includes('18-1504'));
+ const lastPage=xml.split('<w:pageBreakBefore/>').pop(),blanks=(lastPage.match(/<w:tr>(?:(?!<w:t[ >]).)*?<\/w:tr>/gs)||[]).length;
  const sz={long:wNameSz('ENA LEGEND + EASTERN WB400'),norm:wNameSz('BOURBON LIBERTY 233'),wide:wNameSz('VALLIANZ COMMANDER')};
  const cellOk=/<w:vAlign w:val="bottom"\/><\/w:tcPr><w:p>.{0,400}?<w:sz w:val="28"\/>/.test(wordDocXml([{...rows[0],c:{...rows[0].c,vessel:'ENA LEGEND + EASTERN WB400'},shifts:[]}],'2026-11-16','2026-11-30'));
- return {disp,pages,fillX,shiftPg,counts:wordCounts(wMerge(rows)),sz,cellOk}});
+ return {disp,pages,fillX,shiftPg,counts:wordCounts(wMerge(rows)),sz,cellOk,blanks,tail:xml.slice(-3000).includes('จำนวนเรือเข้า')}});
 if(r.err)throw Error(r.err);console.log(r.disp.join('\n'));console.log('pages',r.pages,'counts',JSON.stringify(r.counts));
-const want=['OLD JULY | 18-7-0700* |  | 19-7-0900*,20-0800','TUG ONE + BARGE TWO | 1-1310* | 29-1015 | ','OLD NOV | 14-1330* | 23-0900 | 15-0900*'];
+const want=['OLD JULY | -* |  | -*,20-0800','TUG ONE + BARGE TWO | -* | 29-1015 | ','OLD NOV | -* | 23-0900 | -*'];
 want.forEach((w,i)=>{if(r.disp[i]!==w)throw Error(`row ${i+1}: ${r.disp[i]} ≠ ${w}`)});
 const idx=n=>r.disp.findIndex(x=>x.startsWith(n));
 if(!(idx('EARLY OUT')<idx('LATE OUT')))throw Error('same arrival: earlier sailing first');
@@ -44,5 +45,6 @@ const sp=r.disp.filter(x=>x.startsWith('SPLIT'));if(sp[0]!=='SPLIT | 17-1530 | �
 if(r.pages.some(n=>n>32))throw Error('page over 32 lines');if(r.fillX!==r.shiftPg)throw Error('a ship split over two pages');
 if(idx('NOT PAIR A')<0||idx('NOT PAIR B')<0)throw Error('unmarked ships merged');
 if(r.sz.long!==28||r.sz.norm!==32||r.sz.wide!==30||!r.cellOk)throw Error('long name size '+JSON.stringify(r.sz)+' cell '+r.cellOk);
+if(r.blanks!==5)throw Error('empty lines at the end: '+r.blanks);
 if(r.pages.length<2)throw Error('expected 2 pages');
 if(errs.length)throw Error(errs.join('|'));console.log('PASS');await b.close()})().catch(e=>{console.error('FAIL',e.message);process.exit(1)});
