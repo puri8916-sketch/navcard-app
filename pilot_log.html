@@ -237,7 +237,7 @@ mark{background:var(--warn-bg);color:inherit;border-radius:2px}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 22px}
 .two>.blk+.blk{border-top:0;padding-top:0;border-left:1px solid var(--line);padding-left:22px}
 label.f{display:flex;flex-direction:column;gap:2px;font-size:11.5px;color:var(--muted);min-width:0}
-label.f input,label.f select#fTow{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:5px 8px;color:var(--ink);font-size:14px;width:100%;min-width:0;height:32px}
+label.f input{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:5px 8px;color:var(--ink);font-size:14px;width:100%;min-width:0;height:32px}
 label.f input.mono,.srow input.mono{font-family:var(--f-mono)}
 label.f input:focus,.srow input:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 2px var(--accent-soft)}
 .hint{font-size:12px;color:var(--muted)}
@@ -683,7 +683,7 @@ body.ay-mode #view-log,body.ay-mode #view-ves,body.ay-mode #view-cfg,body.ay-mod
       <div class="g g6">
         <label class="f s3">Remark<input id="fRemark"></label>
         <label class="f">ลำดับการปิด<input id="fCloseNo" class="mono" autocomplete="off"></label>
-        <label class="f s3" title="เรือพ่วง (เช่น ENA LEGEND กับ EASTERN WB400) ที่ลงสมุดแยกกัน — รายงานSMS รวมเป็นแถวเดียว">พ่วงกับ (รายงานSMS)<select id="fTow"></select></label>
+        <label class="f s3" title="เรือพ่วง (เช่น ENA LEGEND กับ EASTERN WB400) ที่ลงสมุดแยกกัน — รายงานSMS รวมเป็นแถวเดียว">พ่วงกับ (รายงานSMS)<input id="fTow" class="mono" placeholder="พิมพ์ชื่อเรืออีกลำ"></label>
         <div class="stbox s2">สถานะการ์ด
           <div class="seg" id="fStatus">
             <button type="button" class="none" data-v="">ยังไม่ระบุ</button>
@@ -1744,11 +1744,16 @@ async function nextJob(date){   // only the prefix "SGZ/70": the card number is 
   return {v:"SGZ/"+fyYY(date),caret:3};
 }
 
-/* พ่วงกับ: the other ship of a tug + barge pair (logged as two records, one line in รายงานSMS) — ships of the same / next / previous day */
-function fillTow(c){const sel=$("fTow"),d=(c&&c.date)||curDate,near=x=>x.date&&Math.abs(new Date(x.date)-new Date(d))<=864e5;
-  const cand=allCalls.filter(x=>x.id!==(c&&c.id)&&(near(x)||x.id===(c&&c.towId))).sort((a,b)=>(a.date+timeOf(a.eta)).localeCompare(b.date+timeOf(b.eta)));
-  sel.replaceChildren(el("option",{value:""},"— ไม่มี —"),...cand.map(x=>el("option",{value:x.id},`${x.vessel||"?"} · ${timeOf(x.eta)||beTab(x.date)}`)));
-  sel.value=(c&&c.towId&&cand.some(x=>x.id===c.towId))?c.towId:""}
+/* พ่วงกับ: the other ship of a tug + barge pair (logged as two records, one line in รายงานSMS) — typed or picked from the ships
+   of the same / next / previous day; saved as that record's id */
+let towCand=[];
+function fillTow(c){const d=(c&&c.date)||curDate,near=x=>x.date&&Math.abs(new Date(x.date)-new Date(d))<=864e5;
+  towCand=allCalls.filter(x=>x.id!==(c&&c.id)&&(near(x)||x.id===(c&&c.towId)));
+  const t=c&&c.towId&&allCalls.find(x=>x.id===c.towId);$("fTow").value=t?(t.vessel||""):""}
+const towOpts=()=>[...new Map(towCand.map(x=>[norm(x.vessel||""),{v:x.vessel||"",meta:timeOf(x.eta)||beTab(x.date)}])).values()];
+function towId(c){const v=norm($("fTow").value);if(!v)return "";
+  const m=towCand.filter(x=>norm(x.vessel||"")===v);if(!m.length){toast("พ่วงกับ: ไม่พบเรือ "+$("fTow").value+" ในวันใกล้เคียง — ไม่ได้รวมในรายงาน");return ""}
+  const dist=x=>Math.abs(new Date(x.date)-new Date((c&&c.date)||curDate));return m.sort((a,b)=>dist(a)-dist(b))[0].id}
 async function openEditor(c){
   fillTow(c);
   editing=c||null;armedDel=false;$("edDelete").classList.remove("armed");$("edDelete").textContent="ลบรายการ";
@@ -1780,7 +1785,7 @@ linkEtaOrder();
 
 combo($("fShip"),shipOpts);combo($("fAgent"),agentOpts);
 {let prevAgent="";$("fAgent").addEventListener("focus",()=>prevAgent=$("fAgent").value);
- $("fAgent").addEventListener("input",()=>{const o=$("fAgentOut");if(!o.value.trim()||o.value.trim()===prevAgent.trim())o.value=$("fAgent").value;prevAgent=$("fAgent").value})}{let prevFrom="";const fr=$("fFrom"),lb=$("fLbp"),sync=()=>{const n=fr.value.trim().toUpperCase();if(!$("invIn").checked&&!$("invOut").checked&&(!lb.value.trim()||lb.value.trim().toUpperCase()===prevFrom))lb.value=n;prevFrom=n};fr.addEventListener("focus",()=>prevFrom=fr.value.trim().toUpperCase());fr.addEventListener("input",sync);fr.addEventListener("change",sync)}combo($("fFrom"),portOpts,{upper:true});combo($("fLbp"),portOpts,{upper:true});combo($("fBerth"),berthOpts,{upper:true});
+ $("fAgent").addEventListener("input",()=>{const o=$("fAgentOut");if(!o.value.trim()||o.value.trim()===prevAgent.trim())o.value=$("fAgent").value;prevAgent=$("fAgent").value})}{let prevFrom="";const fr=$("fFrom"),lb=$("fLbp"),sync=()=>{const n=fr.value.trim().toUpperCase();if(!$("invIn").checked&&!$("invOut").checked&&(!lb.value.trim()||lb.value.trim().toUpperCase()===prevFrom))lb.value=n;prevFrom=n};fr.addEventListener("focus",()=>prevFrom=fr.value.trim().toUpperCase());fr.addEventListener("input",sync);fr.addEventListener("change",sync)}combo($("fFrom"),portOpts,{upper:true});combo($("fTow"),towOpts,{upper:true});combo($("fLbp"),portOpts,{upper:true});combo($("fBerth"),berthOpts,{upper:true});
 combo($("fPilotIn"),pilotOpts);combo($("fPilotOut"),pilotOpts);
 function capToggle(e){[["fPilotIn","capInF","fCapIn"],["fPilotOut","capOutF","fCapOut"]].forEach(([a,b,t])=>{const p=capSplit($(a).value);if(e?.type!=="input"&&p.p==="-CAP-"&&p.t&&$(a).value.trim()!=="-CAP-"){$(t).value=p.t;$(a).value="-CAP-"}$(b).hidden=p.p!=="-CAP-"})}
 ["fPilotIn","fPilotOut"].forEach(id=>{$(id).addEventListener("input",capToggle);$(id).addEventListener("change",capToggle)});
@@ -1854,7 +1859,7 @@ $("edSave").onclick=async()=>{
   const keptS=shifts.filter(s=>s.order||s.pilot||s.fromBerth||s.berth||s.draught||s.agent||s.remark);
   const data={date:editing?.date||curDate,by:beYY(editing?.date||curDate),fy:fyYY(editing?.date||curDate),job:/^SGZ\s*\/\s*\d*$/i.test(g("fJob"))?"":g("fJob"),vessel,from:g("fFrom"),loa:g("fLoa"),loaM:g("fLoaM"),lbp:g("fLbp"),ng:editing?.ng||"",agent:g("fAgent"),
     eta:timeOf(g("fEta")),order:timeOf(g("fOrder")),invIn:$("invIn").checked||invSplit(g("fEta")).inv||invSplit(g("fOrder")).inv,pilotIn:pIn.p,capIn:pIn.p==="-CAP-"?(pIn.t||g("fCapIn")):"",berth:g("fBerth"),draughtIn:g("fDraughtIn"),
-    towId:$("fTow").value||"",atd:timeOf(g("fAtd")),invOut:$("invOut").checked||invSplit(g("fAtd")).inv,paknam:editing?.paknam||"",...(editing?.sms?{sms:editing.sms}:{}),pilotOut:pOut.p,capOut:pOut.p==="-CAP-"?(pOut.t||g("fCapOut")):"",draughtOut:g("fDraughtOut"),agentOut:g("fAgentOut")||g("fAgent"),remark:g("fRemark"),status,closeNo:g("fCloseNo"),cnAt:g("fCloseNo")!==(editing?.closeNo||"")?(g("fCloseNo")?Date.now():0):(editing?.cnAt||0),cnMon:!g("fCloseNo")?"":g("fCloseNo")!==(editing?.closeNo||"")?(cfPick()||editing?.cnMon||""):(editing?.cnMon||""),
+    towId:towId(editing),atd:timeOf(g("fAtd")),invOut:$("invOut").checked||invSplit(g("fAtd")).inv,paknam:editing?.paknam||"",...(editing?.sms?{sms:editing.sms}:{}),pilotOut:pOut.p,capOut:pOut.p==="-CAP-"?(pOut.t||g("fCapOut")):"",draughtOut:g("fDraughtOut"),agentOut:g("fAgentOut")||g("fAgent"),remark:g("fRemark"),status,closeNo:g("fCloseNo"),cnAt:g("fCloseNo")!==(editing?.closeNo||"")?(g("fCloseNo")?Date.now():0):(editing?.cnAt||0),cnMon:!g("fCloseNo")?"":g("fCloseNo")!==(editing?.closeNo||"")?(cfPick()||editing?.cnMon||""):(editing?.cnMon||""),
     shifts:keptS.map(({_o,...x})=>x),t:editing?.t||Date.now(),updated:Date.now(),marks:remapShiftMarks(editing?.marks,keptS.map(s=>s._o))};
   $("edSave").disabled=true;
   try{

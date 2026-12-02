@@ -20,9 +20,11 @@ const r=await p.evaluate(async()=>{const n=Date.now();let k=0;const put=async d=
  for(let i=0;i<24;i++)await put({date:'2026-11-18',vessel:'FILL '+i,eta:`18-11-${String(800+i).padStart(4,'0')}`,atd:'19-11-0100',berth:'PSB-1',
    shifts:i===22?[1,2,3,4].map(j=>({order:`18-11-${1500+j}`,fromBerth:'PSB-1',berth:'PSB-2'})):[]});
  await new Promise(r=>setTimeout(r,600));
- await openEditor(allCalls.find(c=>c.vessel==='BARGE TWO'));const sel=document.getElementById('fTow');
- const opt=[...sel.options].find(o=>o.textContent.startsWith('TUG ONE'));if(!opt)return {err:'TUG ONE not offered in พ่วงกับ'};sel.value=opt.value;document.getElementById('edSave').click();
- await new Promise(r=>setTimeout(r,800));if(allCalls.find(c=>c.vessel==='BARGE TWO').towId!==opt.value)return {err:'towId not saved'};
+ await openEditor(allCalls.find(c=>c.vessel==='BARGE TWO'));const inp=document.getElementById('fTow');
+ if(!towOpts().some(o=>o.v==='TUG ONE'))return {err:'TUG ONE not offered in พ่วงกับ'};
+ inp.value='tug one';document.getElementById('edSave').click();   // typed by hand, lower case
+ await new Promise(r=>setTimeout(r,800));const tug=allCalls.find(c=>c.vessel==='TUG ONE');if(allCalls.find(c=>c.vessel==='BARGE TWO').towId!==tug.id)return {err:'typed name not saved as the pair'};
+ await openEditor(allCalls.find(c=>c.vessel==='BARGE TWO'));if(document.getElementById('fTow').value!=='TUG ONE')return {err:'form does not show the pair'};document.getElementById('edClose').click();
  const rows=wordRows('2026-11-16','2026-11-30'),xml=wordDocXml(rows,'2026-11-16','2026-11-30');
  const disp=wMerge(rows).map(r=>[wName(r.c.vessel),r.tin+(r.tinOld?'*':''),r.tout,r.shifts.map(s=>s.t+(s.old?'*':'')).join(',')].join(' | '));
  // pages: split the document at page breaks, count table rows per page (minus the header row)
