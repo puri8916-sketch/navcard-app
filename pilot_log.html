@@ -683,7 +683,7 @@ body.ay-mode #view-log,body.ay-mode #view-ves,body.ay-mode #view-cfg,body.ay-mod
       <div class="g g6">
         <label class="f s3">Remark<input id="fRemark"></label>
         <label class="f">ลำดับการปิด<input id="fCloseNo" class="mono" autocomplete="off"></label>
-        <label class="f s3" title="เรือพ่วง (เช่น ENA LEGEND กับ EASTERN WB400) ที่ลงสมุดแยกกัน — รายงานSMS รวมเป็นแถวเดียว">พ่วงกับ (รายงานSMS)<input id="fTow" class="mono" placeholder="พิมพ์ชื่อเรืออีกลำ"></label>
+        <label class="f s3" title="เรือบาส (เช่น ENA LEGEND กับ EASTERN WB400) ที่ลงสมุดแยกกัน — รายงานSMS รวมเป็นแถวเดียว">เรือบาส (รายงานSMS)<input id="fTow" class="mono" placeholder="พิมพ์ชื่อเรืออีกลำ"></label>
         <div class="stbox s2">สถานะการ์ด
           <div class="seg" id="fStatus">
             <button type="button" class="none" data-v="">ยังไม่ระบุ</button>
@@ -1316,7 +1316,7 @@ function wordRows(from,to){
   out.sort((a,b)=>a.key<b.key?-1:a.key>b.key?1:0);
   return out;
 }
-/* tug + barge logged as two records, marked "พ่วงกับ" in the form (either one) → one line "A + B" in the report, like the owner's file:
+/* tug + barge logged as two records, marked "เรือบาส" in the form (either one) → one line "A + B" in the report, like the owner's file:
    names by arrival, the later arrival and the later sailing time, shifts of both; a pair already logged as "A + B" is just one record */
 function wMerge(rows){const out=[],used=new Set();
   rows.forEach((r,i)=>{if(used.has(i))return;
@@ -1744,7 +1744,7 @@ async function nextJob(date){   // only the prefix "SGZ/70": the card number is 
   return {v:"SGZ/"+fyYY(date),caret:3};
 }
 
-/* พ่วงกับ: the other ship of a tug + barge pair (logged as two records, one line in รายงานSMS) — typed or picked from the ships
+/* เรือบาส: the other ship of a tug + barge pair (logged as two records, one line in รายงานSMS) — typed or picked from the ships
    of the same / next / previous day; saved as that record's id */
 let towCand=[];
 function fillTow(c){const d=(c&&c.date)||curDate,near=x=>x.date&&Math.abs(new Date(x.date)-new Date(d))<=864e5;
@@ -1752,7 +1752,7 @@ function fillTow(c){const d=(c&&c.date)||curDate,near=x=>x.date&&Math.abs(new Da
   const t=c&&c.towId&&allCalls.find(x=>x.id===c.towId);$("fTow").value=t?(t.vessel||""):""}
 const towOpts=()=>[...new Map(towCand.map(x=>[norm(x.vessel||""),{v:x.vessel||"",meta:timeOf(x.eta)||beTab(x.date)}])).values()];
 function towId(c){const v=norm($("fTow").value);if(!v)return "";
-  const m=towCand.filter(x=>norm(x.vessel||"")===v);if(!m.length){toast("พ่วงกับ: ไม่พบเรือ "+$("fTow").value+" ในวันใกล้เคียง — ไม่ได้รวมในรายงาน");return ""}
+  const m=towCand.filter(x=>norm(x.vessel||"")===v);if(!m.length){toast("เรือบาส: ไม่พบเรือ "+$("fTow").value+" ในวันใกล้เคียง — ไม่ได้รวมในรายงาน");return ""}
   const dist=x=>Math.abs(new Date(x.date)-new Date((c&&c.date)||curDate));return m.sort((a,b)=>dist(a)-dist(b))[0].id}
 async function openEditor(c){
   fillTow(c);

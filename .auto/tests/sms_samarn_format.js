@@ -21,7 +21,7 @@ const r=await p.evaluate(async()=>{const n=Date.now();let k=0;const put=async d=
    shifts:i===22?[1,2,3,4].map(j=>({order:`18-11-${1500+j}`,fromBerth:'PSB-1',berth:'PSB-2'})):[]});
  await new Promise(r=>setTimeout(r,600));
  await openEditor(allCalls.find(c=>c.vessel==='BARGE TWO'));const inp=document.getElementById('fTow');
- if(!towOpts().some(o=>o.v==='TUG ONE'))return {err:'TUG ONE not offered in พ่วงกับ'};
+ if(!towOpts().some(o=>o.v==='TUG ONE'))return {err:'TUG ONE not offered in เรือบาส'};
  inp.value='tug one';document.getElementById('edSave').click();   // typed by hand, lower case
  await new Promise(r=>setTimeout(r,800));const tug=allCalls.find(c=>c.vessel==='TUG ONE');if(allCalls.find(c=>c.vessel==='BARGE TWO').towId!==tug.id)return {err:'typed name not saved as the pair'};
  await openEditor(allCalls.find(c=>c.vessel==='BARGE TWO'));if(document.getElementById('fTow').value!=='TUG ONE')return {err:'form does not show the pair'};document.getElementById('edClose').click();
