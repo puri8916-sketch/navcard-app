@@ -1402,7 +1402,7 @@ function wordDocXml(rows,from,to){
         if((i===2&&L.oldIn)||(i===3&&L.oldT))return wCell(i,v,{run:{sz:32,color:RED}});   // earlier date-time of a ship still in port
         if(i===2||i===3)return wCell(i,v,wTime(v));
         if(i===5&&v.startsWith("("))return wCell(i,v,{run:{color:"FF0000",szCs:24}});
-        if(i===1){const hp=wNameSz(v);return wCell(i,v,{run:{sz:hp,color:"000000"},vb:hp<32})}
+        if(i===1){const hp=wNameSz(v);return wCell(i,v,{run:{sz:hp,color:"000000"},vb:hp<=28})}
         return wCell(i,v);
       }).join("")+"</w:tr>";
     }
