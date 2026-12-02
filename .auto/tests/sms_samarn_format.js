@@ -43,6 +43,6 @@ if(idx('K T P 2 |')<0)throw Error('ทัก 2 ลำ not dropped');
 const sp=r.disp.filter(x=>x.startsWith('SPLIT'));if(sp[0]!=='SPLIT | 17-1530 | เปลี่ยนเอเยน | '||!sp[1].startsWith('SPLIT | เปลี่ยนเอเยน | 24-1600'))throw Error('split pair order '+sp);
 if(r.pages.some(n=>n>32))throw Error('page over 32 lines');if(r.fillX!==r.shiftPg)throw Error('a ship split over two pages');
 if(idx('NOT PAIR A')<0||idx('NOT PAIR B')<0)throw Error('unmarked ships merged');
-if(r.sz.long!==28||r.sz.norm!==32||r.sz.wide!==32||!r.cellOk)throw Error('long name size '+JSON.stringify(r.sz)+' cell '+r.cellOk);
+if(r.sz.long!==28||r.sz.norm!==32||r.sz.wide!==30||!r.cellOk)throw Error('long name size '+JSON.stringify(r.sz)+' cell '+r.cellOk);
 if(r.pages.length<2)throw Error('expected 2 pages');
 if(errs.length)throw Error(errs.join('|'));console.log('PASS');await b.close()})().catch(e=>{console.error('FAIL',e.message);process.exit(1)});

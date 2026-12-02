@@ -1364,11 +1364,13 @@ function wCell(i,text,o){o=o||{};
   return `<w:tc>${tcPr}<w:p>${pPr}${text?wRuns(text,o.run||{sz:32}):""}</w:p></w:tc>`;
 }
 const RED="EE0000";
-/* ship name too long for one line of its column → smaller letters (16 → 15 → 14 … pt) like the owner's file
-   ("ENA LEGEND + EASTERN WB 400" at 14 pt, aligned to the bottom); measured in Times bold at 16 pt, 230 pt fits */
+/* ship name too long for one line of its column → smaller letters (16 → 15 → 14 … pt) like the owner's file, aligned to the bottom.
+   The file's font (Angsana New) has much narrower spaces and figures than Times: width = Times bold 16 pt with spaces ×0.2,
+   figures/+/. ×0.4, Thai ×0.6; 194 pt fits — fitted to the owner's SAMARN file (VALLIANZ COMMANDER 15 pt, ENA LEGEND + EASTERN WB 400 14 pt, the rest 16 pt) */
 let wMeasure=null;
 function wNameSz(t){if(!wMeasure){wMeasure=document.createElement("canvas").getContext("2d");wMeasure.font='bold 16pt "Times New Roman","Liberation Serif",serif'}
-  const w=wMeasure.measureText(String(t)).width*0.75;for(const hp of [32,30,28,26,24,22])if(w*hp/32<=230)return hp;return 20}
+  const w=[...String(t)].reduce((a,ch)=>a+wMeasure.measureText(ch).width*0.75*(ch===" "?0.2:/[0-9+.]/.test(ch)?0.4:/[\u0E00-\u0E7F]/.test(ch)?0.6:1),0);
+  for(const hp of [32,30,28,26,24,22])if(w*hp/32<=194)return hp;return 20}
 const wTime=v=>({run:{sz:32,color:(v==="-"||v==="-CAP-"||v===W_CHANGE)?RED:undefined}});
 function wTitle(period,page,first){
   return `<w:p><w:pPr>${first?"":"<w:pageBreakBefore/>"}<w:spacing w:before="120" w:after="120"/><w:ind w:right="-295"/><w:jc w:val="center"/><w:rPr><w:rFonts w:ascii="Angsana New" w:hAnsi="Angsana New"/><w:b/><w:bCs/><w:sz w:val="40"/><w:szCs w:val="40"/></w:rPr></w:pPr>`+
