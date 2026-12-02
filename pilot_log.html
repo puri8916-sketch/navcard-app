@@ -1284,24 +1284,28 @@ function wordRows(from,to){
     // ค้างท่า: arrived before the period, still not sailed out by its end, with a leg in the period → first in the table,
     // with its earlier arrival + earlier shifts shown in red (not counted)
     const carry=!inLeg&&eT&&eT.iso<from&&(!aT||aT.iso>to)&&(sh.some(inP)||inP(aT));
-    let tinOld=false;if(carry&&!invIn(c)){tin=c.pilotIn==="-CAP-"?"-CAP-":eT.txt;tinOld=tin!=="-CAP-"}
+    /* a ship that arrived before the period (owner's own SAMARN file, 1 Dec 2026): its arrival and all its earlier shifts are shown
+       in red (not counted), with the month when it is not the report's month (18-7-0700) */
+    const old=!inLeg&&eT&&eT.iso<from, mTxt=t=>t.iso.slice(0,7)===from.slice(0,7)?t.txt:t.day+"-"+(+t.iso.slice(5,7))+"-"+t.hm;
+    let tinOld=false;if(old&&!invIn(c)){tin=c.pilotIn==="-CAP-"?"-CAP-":mTxt(eT);tinOld=tin!=="-CAP-"}
     const agent=(inLeg&&!invIn(c))?(c.agent||c.agentOut||""):(c.agentOut||c.agent||"");
     const firstIn=[eT,aT,...sh].filter(inP).map(t=>t.key).sort()[0]||c.date;
     // only shifts inside the report period (earlier ones were already sent in an earlier report)
-    const shAll=(c.shifts||[]).map((s,i)=>({i,t:inP(sh[i])?(s.pilot==="-CAP-"?"-CAP-":sh[i].txt):(carry&&sh[i]&&sh[i].iso<from?(s.pilot==="-CAP-"?"-CAP-":sh[i].txt):"-"),old:!inP(sh[i])&&carry&&!!sh[i]&&sh[i].iso<from,from:s.fromBerth||"",to:s.berth||""})).filter(x=>x.t!=="-");
+    const shAll=(c.shifts||[]).map((s,i)=>({i,t:inP(sh[i])?(s.pilot==="-CAP-"?"-CAP-":sh[i].txt):(old&&sh[i]&&sh[i].iso<from?(s.pilot==="-CAP-"?"-CAP-":mTxt(sh[i])):"-"),old:!inP(sh[i])&&old&&!!sh[i]&&sh[i].iso<from,from:s.fromBerth||"",to:s.berth||""})).filter(x=>x.t!=="-");
     // legs of this call that belong in this report (used to remember what was sent)
     const legs={in:tin!=="-"&&!tinOld&&!carry,out:!!tout&&tout!=="-",sh:shAll.filter(x=>x.t!=="-"&&!x.old).map(x=>x.i)};
     /* older ships first (owner 1 Dec 2026): every ship that arrived before the period (last month's ships still in port, or
        leaving / shifting in this period) comes first, oldest arrival first; then the ships arriving in the period by ETA */
-    const old=!inLeg&&eT&&eT.iso<from;
-    const key=old?"!"+eT.key+String(c.t||0).padStart(14,"0"):inLeg&&eT?"1"+eT.key:"0"+firstIn+String(c.t||0).padStart(14,"0");
+    /* same arrival time: the one that sails first comes first; arrival -CAP- (no time) goes to the end */
+    const ak=(aT?aT.key:"999999999999")+(invIn(c)?"1":"0"),tk=String(c.t||0).padStart(14,"0");   // แยกใบแจ้งหนี้: the inbound record before its out-only record
+    const key=(tin==="-CAP-"?"8":"")+(old?"!"+eT.key+ak+tk:inLeg&&eT?"1"+eT.key+ak+tk:"0"+firstIn+tk);
     // what was already sent (each "บันทึกว่าส่งแล้ว" adds a batch): every batch keeps its own row; legs filled in later go to a new row at the end
     const batches=c.sms?(c.sms.b||[c.sms]):[],seen={in:false,out:false,sh:[]},parts=[];
     for(const b of batches){const p={in:!!b.in&&legs.in&&!seen.in,out:!!b.out&&legs.out&&!seen.out,sh:legs.sh.filter(i=>(b.sh||[]).includes(i)&&!seen.sh.includes(i)),at:b.at||0};
       if(p.in)seen.in=true;if(p.out)seen.out=true;seen.sh.push(...p.sh);if(p.in||p.out||p.sh.length)parts.push(p)}
     const late={in:legs.in&&!seen.in,out:legs.out&&!seen.out,sh:legs.sh.filter(i=>!seen.sh.includes(i)),late:true};
     if(late.in||late.out||late.sh.length)parts.push(late);
-    if(parts.length<2){out.push({c,key,tin,tinOld,carry,tout,berth:c.berth||"",agent,legs,shifts:shAll});continue}
+    if(parts.length<2){out.push({c,key,tin,tinOld,carry,tout,berth:c.berth||"",agent,legs,shifts:shAll,one:true,ek:eT?eT.key:"",ak:aT?aT.iso+" "+aT.hm:""});continue}
     parts.forEach((p,k)=>{
       const first=k===0,ts=[p.in&&eT,p.out&&aT,...p.sh.map(i=>sh[i])].filter(Boolean).map(t=>t.key).sort()[0]||"";
       out.push({c,key:first?key:"9"+(p.late?"99999999999999":String(p.at).padStart(14,"0"))+ts+String(c.t||0).padStart(14,"0"),late:!!p.late&&!first,
@@ -1311,6 +1315,18 @@ function wordRows(from,to){
   out.sort((a,b)=>a.key<b.key?-1:a.key>b.key?1:0);
   return out;
 }
+/* tug + barge (two log records) as one line of the report, like the owner's file: same arrival time, berth and agent,
+   sailing within 2 h of each other (or both not sailed) → "ENA LEGEND + EASTERN WB 400", the later sailing time */
+function wMerge(rows){const out=[],used=new Set(),mins=v=>{const m=v.match(/^(\d{4})-(\d\d)-(\d\d) (\d\d)(\d\d)$/);return m?Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5])/6e4:null};
+  rows.forEach((r,i)=>{if(used.has(i))return;
+    const j=!r.one||!r.ek?-1:rows.findIndex((x,k)=>k>i&&!used.has(k)&&x.one&&x.ek===r.ek&&x.berth===r.berth&&x.agent===r.agent&&x.c.vessel!==r.c.vessel&&x.tin===r.tin&&
+      (!r.ak&&!x.ak||r.ak&&x.ak&&Math.abs(mins(r.ak)-mins(x.ak))<=120));
+    if(j<0){out.push(r);return}
+    const x=rows[j];used.add(j);const [a,b]=(r.ak||"")<=(x.ak||"")?[r,x]:[x,r],seen=new Set();
+    out.push({...r,c:{...r.c,vessel:a.c.vessel+" + "+b.c.vessel},tout:b.tout||a.tout,
+      shifts:[...r.shifts,...x.shifts].filter(s=>{const k=s.t+"|"+s.from+"|"+s.to;if(seen.has(k))return false;seen.add(k);return true})})});
+  return out}
+const wName=v=>String(v||"").replace(/\s*ทัก\s*\d*\s*ลำ/g,"").trim();   // "K T P 2 ทัก 2 ลำ" → "K T P 2"
 const isTime=v=>/^\d{1,2}-\d{4}$/.test(v);
 function wordCounts(rows){let i=0,o=0,s=0;for(const r of rows){if(isTime(r.tin)&&!r.tinOld)i++;if(isTime(r.tout))o++;for(const x of r.shifts)if(isTime(x.t)&&!x.old)s++}return {i,o,s,all:i+o+s}}   // red (earlier) times are not counted
 function wPeriod(from,to){const [y1,m1,d1]=from.split("-").map(Number),[y2,m2,d2]=to.split("-").map(Number),yy=y=>String((y+543)%100).padStart(2,"0");
@@ -1318,7 +1334,7 @@ function wPeriod(from,to){const [y1,m1,d1]=from.split("-").map(Number),[y2,m2,d2
     file:(m1===m2&&y1===y2)?`${d1}-${d2} ${TH_MS[m2-1]} ${yy(y2)}`:`${d1} ${TH_MS[m1-1]} ${yy(y1)} - ${d2} ${TH_MS[m2-1]} ${yy(y2)}`}}
 function wordInfo(){
   const f=$("wFrom").value,t=$("wTo").value;if(!f||!t){$("wInfo").textContent="";return}
-  const [a,b]=f<=t?[f,t]:[t,f],rows=wordRows(a,b),n=wordCounts(rows);
+  const [a,b]=f<=t?[f,t]:[t,f],rows=wordRows(a,b),n=wordCounts(wMerge(rows));
   const nl=rows.filter(r=>r.late).length,ns=rows.filter(r=>!r.late&&r.c.sms).length;
   $("wInfo").textContent=`${wPeriod(a,b).title} · ${rows.length} รายการ · เข้า ${n.i} · ย้าย ${n.s} · ออก ${n.o} · รวม ${n.all}`+(ns?` · ส่งแล้ว ${ns}`:"")+(nl?` · เติมทีหลัง ${nl} (ต่อท้าย)`:"");
   $("wGo").disabled=!rows.length;
@@ -1364,12 +1380,13 @@ function wSummary(n){
     r("จำนวนเรือเข้า ")+tab+r(" "+n.i)+br+r("จำนวนเรือย้าย")+tab+r(" "+n.s)+br+r("จำนวนเรือออก")+tab+r(" "+n.o)+br+r("รวม ")+tab+tab+tab+r(String(n.all))+tab+r(" ลำ")+"</w:p>";
 }
 function wordDocXml(rows,from,to){
-  const lines=[];let no=0;
-  for(const r of rows){no++;
-    const L=[String(no),r.c.vessel||"",r.tin||"-",r.tout||"",r.berth,r.agent?`(${r.agent})`:""];L.oldIn=!!r.tinOld;lines.push(L);
-    for(const s of r.shifts){const S=["","","",s.t||"-",s.from,s.to];S.oldT=!!s.old;lines.push(S)}
-  }
-  const PER=31,pages=[];for(let i=0;i<lines.length;i+=PER)pages.push(lines.slice(i,i+PER));if(!pages.length)pages.push([]);
+  const groups=[];let no=0;
+  for(const r of wMerge(rows)){no++;const g=[];
+    const L=[String(no),wName(r.c.vessel),r.tin||"-",r.tout||"",r.berth,r.agent?`(${r.agent})`:""];L.oldIn=!!r.tinOld;g.push(L);
+    for(const s of r.shifts){const S=["","","",s.t||"-",s.from,s.to];S.oldT=!!s.old;g.push(S)}
+    groups.push(g)}
+  /* up to 32 lines a page; a ship (its line + its shift lines) is never split over two pages */
+  const PER=32,pages=[];let pg=[];for(const g of groups){if(pg.length&&pg.length+g.length>PER){pages.push(pg);pg=[]}pg.push(...g)}if(pg.length||!pages.length)pages.push(pg);
   const per=wPeriod(from,to).title;let body="";
   pages.forEach((pg,pi)=>{
     body+=wTitle(per,pi+1,pi===0)+W_TBL_OPEN+wHead();
@@ -1384,7 +1401,7 @@ function wordDocXml(rows,from,to){
     }
     body+="</w:tbl>";
   });
-  body+=wSummary(wordCounts(rows));
+  body+=wSummary(wordCounts(wMerge(rows)));
   return WORD_TPL.pre+body+WORD_TPL.post;
 }
 /* minimal ZIP writer (deflate via CompressionStream when available) */
