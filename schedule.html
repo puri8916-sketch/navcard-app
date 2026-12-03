@@ -3571,7 +3571,7 @@ setTimeout(()=>fitBoardWidth(false),600);
         <span>ขาดย้าย</span><input class="nt-n" data-k="n" type="text" inputmode="numeric" value="${esc(x.n)}" placeholder="0" aria-label="จำนวนขา"><span>ขา</span>
         ${D.length>1?`<button type="button" class="btn nt-del" data-del="${i}" title="ลบเรือลำนี้">✕</button>`:''}</div>
       ${x.legs.length?`<div class="nt-legs">${x.legs.map((l,j)=>`<div class="nt-row nt-leg" data-j="${j}"><span class="lab">ย้าย</span>
-        <input class="nt-dt" data-k="t" value="${esc(l.t)}" placeholder="วว-ชชนน" inputmode="numeric" autocomplete="off" aria-label="วันเวลา ขา ${j+1}">
+        <input class="nt-dt" data-k="t" value="${esc(l.t)}" placeholder="วว-ชชนน" inputmode="decimal" autocomplete="off" aria-label="วันเวลา ขา ${j+1}">
         <input class="nt-b" data-f="berth" data-k="f" value="${esc(l.f)}" placeholder="จากท่า" autocomplete="off" aria-label="จากท่า">
         <span>&lt;&gt;</span><input class="nt-b" data-f="berth" data-k="to" value="${esc(l.to)}" placeholder="ไปท่า" autocomplete="off" aria-label="ไปท่า"></div>`).join('')}</div>`:''}
     </div>`).join('');
@@ -3582,10 +3582,13 @@ setTimeout(()=>fitBoardWidth(false),600);
     else x[k]=inp.value;
     save(); showText(); }
   N.addEventListener('input',e=>{ const i=e.target.closest('input'); if(!i) return;
-    if(i.dataset.k==='t'){ let d=i.value.replace(/\D/g,'').slice(0,6); i.value=d.length>2?d.slice(0,2)+'-'+d.slice(2):d; }   /* 30-0800 */
+    if(i.dataset.k==='t'){ const m=i.value.match(/^\D*(\d{1,2})[-.,\s\/]+(\d*)/);   /* 2-1630: a 1-digit day ends with - (or . , space) */
+      if(m) i.value=m[1]+'-'+m[2].slice(0,4); else { const d=i.value.replace(/\D/g,'').slice(0,6); i.value=d.length>2?d.slice(0,2)+'-'+d.slice(2):d; } }   /* 30-0800 */
     if(i.dataset.k==='n'){ i.value=i.value.replace(/\D/g,'').slice(0,2); }
     setVal(i); if(i.dataset.f) buildPop(i); });
-  N.addEventListener('change',e=>{ const i=e.target.closest('input'); if(!i||!i.isConnected) return; if(i.dataset.f||i.dataset.k==='ref') i.value=up(i.value); setVal(i,true);
+  N.addEventListener('change',e=>{ const i=e.target.closest('input'); if(!i||!i.isConnected) return; if(i.dataset.f||i.dataset.k==='ref') i.value=up(i.value);
+    if(i.dataset.k==='t'){ const m=i.value.match(/^(\d)(\d)-(\d{3})$/); if(m) i.value=`${m[1]}-${m[2]}${m[3]}`; }   /* 21630 typed without - → 2-1630 */
+    setVal(i,true);
     if(i.dataset.k==='n'){ const c=i.closest('.nt-card'), ci=c.dataset.i, x=D[+ci], was=x.legs.length; fitLegs(x); save(); if(x.legs.length===was) return;
       setTimeout(()=>{ render(); const f=N.querySelector(`.nt-card[data-i="${ci}"] .nt-dt`); if(f) f.focus(); },0); } });
   N.addEventListener('focusin',e=>{ const i=e.target.closest('input'); if(i) hidePop(); });
