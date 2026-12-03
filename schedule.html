@@ -2988,7 +2988,10 @@ async function loadCalls(){
   for(const d of j.docs){ if(d.col!=='calls') continue; if(d.deleted||!d.doc) cmap.delete(d.id); else cmap.set(d.id,{id:d.id,...d.doc}); }
   return {NC, calls:[...cmap.values()]}; }
 const shipKey=v=>norm(baseShip(v)).replace(/^(M\.?V\.?|M\.?T\.?|T\.?B\.?)\s+/,'').replace(/[^A-Z0-9\u0E00-\u0E7F]/g,'');   /* 'BAHTERA INTAN' = 'M.V. Bahtera-Intan' */
-const openCall=(calls,ship)=>calls.filter(c=>shipKey(c.vessel)===shipKey(ship) && !c.atd).sort((a,b)=>((a.date||'')+' '+(a.eta||''))<((b.date||'')+' '+(b.eta||''))?1:-1)[0];
+/* the inbound record still waiting for its out leg: no ATD — a record that sailed -CAP- (time kept in capOut) or whose card is
+   already closed (ปิดการเงิน) is done, so an out leg never lands on it (SC EMERALD, 2 Dec 2026: went into an old closed card) */
+const sailed=c=>!!(c.atd || c.pilotOut==='-CAP-' || c.capOut || c.status==='ปิดการเงิน');
+const openCall=(calls,ship)=>calls.filter(c=>shipKey(c.vessel)===shipKey(ship) && !sailed(c)).sort((a,b)=>((a.date||'')+' '+(a.eta||''))<((b.date||'')+' '+(b.eta||''))?1:-1)[0];
 async function writeLog(list){
   const {NC, calls}=await loadCalls();
   const beYY=iso=>String((+iso.slice(0,4)+543)%100).padStart(2,'0'), fyYY=iso=>String((+iso.slice(0,4)+543+(+iso.slice(5,7)>=10?1:0))%100).padStart(2,'0');
