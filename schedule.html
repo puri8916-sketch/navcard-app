@@ -3219,7 +3219,7 @@ function psbRead(sh){
   for(const x of rowsOf(lab.out,outC0,outC0+6,false)){ const ship=norm(x.g('ship')); if(!ship) continue; const dt=when(x.g('etd'));
     if(!dt){ bad.push(`${ship} (ETD ${x.g('etd')||'-'})`); continue; } legs.push({src:'out',ship,m:parseFloat(x.g('loa')),dt,berth:psbBerth(x.g('berth')),agent:psbAgent(x.g('agent'))}); }
   for(const key of ['sh','ptt']){ const L=lab[key]; if(!L) continue; let prev='';
-    for(const x of rowsOf(L,L.c,L.c+8,true)){ let ship=x.g('ship'); ship=ditto(ship)?prev:norm(ship); if(!ship) continue; prev=ship;
+    for(const x of rowsOf(L,L.c,L.c+8,true)){ let ship=x.g('ship'); ship=(ditto(ship)||!ship&&(x.g('from')||x.g('to')))?prev:norm(ship); if(!ship) continue; prev=ship;   /* name left blank (or 〃) under a ship = the same ship's next leg */
       const dt=when(x.g('etd')); if(!dt){ bad.push(`${ship} (ETD ${x.g('etd')||'-'})`); continue; }
       legs.push({src:key,ship,dt,fromRaw:x.g('from'),toRaw:x.g('to'),from:psbBerth(x.g('from')),to:psbBerth(x.g('to'))}); } }
   return {Y, title:cell(lab.in?lab.in.r-2:7,2)||'', legs, bad};
