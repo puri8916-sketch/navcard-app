@@ -691,7 +691,7 @@ body.ay-mode #view-log,body.ay-mode #view-ves,body.ay-mode #view-cfg,body.ay-mod
           </div>
         </div>
       </div>
-      <div><button class="linkbtn" id="insOver" type="button">แทรก “เรือยาวเกินกำหนด” จาก LOA (เกิน 173 ม.)</button></div>
+      <div><button class="linkbtn" id="insOver" type="button">แทรก “เรือยาวเกินข้อกำหนด” จาก LOA (เกิน 173 ม.)</button></div>
     </section>
   </div>
   <footer>
@@ -1810,11 +1810,11 @@ $("addShipFromForm").onclick=async()=>{
   const name=$("fShip").value.trim();if(!name)return;
   try{await db.collection("vessels").doc(slug(name)).set({name,loa:$("fLoa").value.trim(),agent:$("fAgent").value.trim()});toast("เพิ่ม "+name+" เข้าทะเบียนแล้ว")}catch(e){toast("เพิ่มเรือไม่สำเร็จ: "+e.code)}
 };
-/* เรือยาวเกินกำหนด (> 173 ม.): LOA (m) from the ×3.2808 calculator + Remark at once; ship not in the calculator → warning */
-const LONG_M=173,overTxt=m=>{const r2=x=>(Math.round(x*100)/100).toFixed(2),over=m-LONG_M;return `เรือยาวเกินกำหนด ${r2(over)} เมตร (${r2(over*3.2808)} ฟุต)`};
+/* เรือยาวเกินข้อกำหนด (> 173 ม.; owner 8 Dec 2026: was เรือยาวเกินกำหนด … (… ฟุต)): LOA (m) from the ×3.2808 calculator + Remark at once; ship not in the calculator → warning */
+const LONG_M=173,overTxt=m=>{const r2=x=>(Math.round(x*100)/100).toFixed(2),over=m-LONG_M;return `เรือยาวเกินข้อกำหนด ${r2(over)} เมตร`};
 const shipK=v=>norm(v).replace(/[^A-Z0-9\u0E00-\u0E7F]/g,"");
 function calcM(name){const k=shipK(name);if(!k)return undefined;for(const [n,v] of Object.entries(calcShips()))if(shipK(n)===k){const m=parseFloat(String(v.value??"").replace(/,/g,""));return isFinite(m)?m:undefined}return undefined}
-const autoRemark=r=>!String(r||"").trim()||/^เรือยาวเกินกำหนด/.test(String(r).trim());
+const autoRemark=r=>!String(r||"").trim()||/^เรือยาวเกิน(ข้อ)?กำหนด/.test(String(r).trim());
 let lastAuto={};
 function longShip(){const name=$("fShip").value.trim(),H=$("calcHint");if(!name){H.hidden=true;return}
   /* a value this filled for the previous name is taken back first */
@@ -1831,8 +1831,7 @@ $("insOver").onclick=()=>{
   if(!isFinite(m)){toast("กรอก LOA ก่อน");return}
   const over=m-LIMIT;
   if(over<=0){toast(`ยาว ${+m.toFixed(2)} เมตร ไม่เกิน ${LIMIT} เมตร`);return}
-  const r2=x=>(Math.round(x*100)/100).toFixed(2);
-  $("fRemark").value=`เรือยาวเกินกำหนด ${r2(over)} เมตร (${r2(over*3.2808)} ฟุต)`;
+  $("fRemark").value=overTxt(m);
 };
 
 function renderShifts(){
