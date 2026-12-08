@@ -2175,8 +2175,10 @@ function boardSave(){
 const BPEND={}; let bTry=0;
 /* the queue is also kept in this browser: a phone that closes the page before the save went out sends it on the next open (if under 30 min old) */
 const BPKEY=()=>'skp_bpend:'+(CFG.API_URL||'demo');
-function bpendSave(){ try{ const k=Object.keys(BPEND); if(k.length) localStorage.setItem(BPKEY(), JSON.stringify({at:Date.now(), b:BPEND})); else localStorage.removeItem(BPKEY()); }catch(e){} }
-function bpendLoad(){ try{ const x=JSON.parse(localStorage.getItem(BPKEY())||'null'); if(x && Date.now()-x.at<30*60000) for(const [d,blk] of Object.entries(x.b||{})) if(!BPEND[d]) BPEND[d]=blk; localStorage.removeItem(BPKEY()); }catch(e){}
+/* the sheet table each queued edit started from goes along (base), so after a reopen the merge still knows which cells this device changed */
+const BBASE0={};
+function bpendSave(){ try{ const k=Object.keys(BPEND); if(k.length) localStorage.setItem(BPKEY(), JSON.stringify({at:Date.now(), b:BPEND, base:Object.fromEntries(k.map(d=>[d,(BD&&BD.baseB[d])||BBASE0[d]||null]))})); else localStorage.removeItem(BPKEY()); }catch(e){} }
+function bpendLoad(){ try{ const x=JSON.parse(localStorage.getItem(BPKEY())||'null'); if(x && Date.now()-x.at<30*60000) for(const [d,blk] of Object.entries(x.b||{})) if(!BPEND[d]){ BPEND[d]=blk; const bb=(x.base||{})[d]; if(bb){ BBASE0[d]=bb; if(BD && !BD.baseB[d] && +bb.updated===+blk.base) BD.baseB[d]=bb; } } localStorage.removeItem(BPKEY()); }catch(e){}
   if(Object.keys(BPEND).length) flushBoards(); }
 /* the sheet's time is the version: the script stamps each saved table (phone and PC clocks may differ by minutes — a phone a little behind
    used to have its saves refused as "older", and a PC a little ahead ignored newer tables) */
@@ -2190,27 +2192,51 @@ function cellMerge(b, mine, theirs){ const o=JSON.parse(JSON.stringify(theirs));
     for(let k=0;k<17;k++) if(JSON.stringify(mm[k]??'')!==JSON.stringify(bm[k]??'')) o[f][k]=mm[k]; }
   for(const k of ['st','pin']) if(JSON.stringify(mine&&mine[k]||null)!==JSON.stringify(b&&b[k]||null)){ if(mine&&mine[k]) o[k]=JSON.parse(JSON.stringify(mine[k])); else delete o[k]; }
   return o; }
-function applyRows(target, base, changed){ const out=JSON.parse(JSON.stringify(target)), used=new Set(); let lost=0;
-  changed.forEach((row,i)=>{ const b=base[i]; if(rowEq(row,b)) return;
-    let j=-1; if(i<out.length && !used.has(i) && rowEq(out[i],b)) j=i;
-    if(j<0) j=out.findIndex((x,k)=>!used.has(k) && rowEq(x,b) && b && b.c.some(v=>String(v).trim()));
-    if(j<0 && i<out.length && !used.has(i)){ const nm=r=>r?[r.c[1],r.c[10]].map(v=>String(v||'').trim()).join('|'):''; if(nm(out[i])===nm(b)) j=i; }
-    if(j<0){ lost++; return; } used.add(j); out[j]=cellMerge(b,row,out[j]); });
-  return {rows:out, lost}; }
+/* rows: B = the sheet table this device started from, L = this device, X = the sheet now.
+   Start from X (so nothing another device did is lost); rows this device left as they were keep X's place and content;
+   rows this device changed / moved / added go in after the row they follow on this device (cells merged with X's copy);
+   rows this device deleted come out (only when the other device didn't change them). A device with an old table never
+   replaces the whole table any more (owner 8 Dec 2026: an idle device put its old table over the latest one). */
+const nmRow=r=>r?[r.c[1],r.c[10]].map(v=>String(v||'').trim()).join('|'):'';
+function lcsPairs(A, Y){ const n=A.length, m=Y.length, T=Array.from({length:n+1},()=>new Int32Array(m+1));
+  for(let i=n-1;i>=0;i--) for(let j=m-1;j>=0;j--) T[i][j]=rowEq(A[i],Y[j])?T[i+1][j+1]+1:Math.max(T[i+1][j],T[i][j+1]);
+  const out=[]; let i=0, j=0; while(i<n&&j<m){ if(rowEq(A[i],Y[j])){ out.push([i,j]); i++; j++; } else if(T[i+1][j]>=T[i][j+1]) i++; else j++; } return out; }
+/* index in A → index in Y: same content in order, then the most alike row left (same ship name counts most; a renamed ship still
+   matches by its other cells — no duplicate row; a ship listed twice picks the copy that shares the most cells) */
+function rowSim(a,b){ let n=nmRow(a)===nmRow(b)&&nmRow(a)!=='|'?100:0; for(let k=0;k<17;k++){ const v=String(a.c[k]??'').trim(); if(v && v===String(b.c[k]??'').trim()) n++; } return n; }
+function mapRows(A, Y){ const m=new Map(), used=new Set(), same=new Set();
+  for(const [i,j] of lcsPairs(A,Y)){ m.set(i,j); used.add(j); same.add(i); }
+  A.forEach((r,i)=>{ if(m.has(i) || !r.c.some(v=>String(v||'').trim())) return; let best=-1, bs=3;   /* ≥ 4 same cells (LOA, time, berth, pilot, agent …) */
+    Y.forEach((x,k)=>{ if(used.has(k)) return; const sc=rowSim(r,x); if(sc>bs){ bs=sc; best=k; } });
+    if(best>=0){ m.set(i,best); used.add(best); } });
+  return {m, same}; }
+function mergeRows(B, L, X){
+  const lb=mapRows(L,B), bx=mapRows(B,X), cp=r=>JSON.parse(JSON.stringify(r));
+  const out=X.map(r=>({r:cp(r)})), inL=new Set(lb.m.values()); let kept=0;
+  B.forEach((b,bi)=>{ if(inL.has(bi)) return; const xi=bx.m.get(bi); if(xi==null) return;   /* deleted on this device */
+    if(rowEq(out[xi].r,b)) out[xi].drop=true; else kept++; });
+  let prev=null;
+  L.forEach((row,li)=>{ const bi=lb.m.get(li), xi=bi!=null?bx.m.get(bi):null;
+    if(lb.same.has(li) && xi!=null){ prev=out[xi]; return; }   /* left as it was: X's place and content */
+    let r;
+    if(bi==null) r=cp(row);   /* added on this device */
+    else if(xi==null){ if(rowEq(row,B[bi])) return; r=cp(row); }   /* the other device took it off: gone, unless changed here */
+    else { r=cellMerge(B[bi],row,out[xi].r); out[xi].drop=true; }
+    const it={r}; out.splice(prev?out.indexOf(prev)+1:0,0,it); prev=it; });
+  return {rows:out.filter(o=>!o.drop).map(o=>o.r), kept}; }
 function mergeBoard(B, L, X){
-  const M=JSON.parse(JSON.stringify(X)); let lost=0;
-  if(!B){ /* no base kept (page reopened): this device's table wins, as the last one acted on */ M.rows=JSON.parse(JSON.stringify(L.rows)); return {M, lost:0, whole:true}; }
-  const sameL=L.rows.length===B.rows.length, sameX=X.rows.length===B.rows.length;
-  if(sameL || !sameX){ const r=applyRows(X.rows, B.rows, sameL?L.rows:L.rows.slice(0,B.rows.length)); M.rows=r.rows; lost=r.lost;
-      if(!sameL && !sameX){ M.rows=JSON.parse(JSON.stringify(L.rows)); lost=0; } }   /* both changed the rows themselves: the device acting now wins */
-  else { const r=applyRows(L.rows, B.rows, X.rows); M.rows=r.rows; }   /* only this device added/removed rows: its rows + the other device's cell edits */
+  const M=JSON.parse(JSON.stringify(X));
+  if(!B) return {M, lost:0, whole:true};   /* no base known: the sheet's (newest) table stays — a stale copy never goes over it */
+  const r=mergeRows(B.rows||[], L.rows||[], X.rows||[]); M.rows=r.rows;
   for(const k of ['label','hidden']) if(JSON.stringify(L[k])!==JSON.stringify(B[k])) M[k]=L[k];
-  if(JSON.stringify(L.sent||null)!==JSON.stringify(B.sent||null)) M.sent=L.sent;
-  if(JSON.stringify(L.ls||null)!==JSON.stringify(B.ls||null)) M.ls=L.ls;
-  return {M, lost}; }
+  for(const k of ['sent','ls']){ const lo=L[k]||{}, bo=B[k]||{}, o=Object.assign({},X[k]||{});   /* per ship: only what this device changed */
+    for(const s of new Set([...Object.keys(lo),...Object.keys(bo)])) if(JSON.stringify(lo[s])!==JSON.stringify(bo[s])){ if(s in lo) o[s]=lo[s]; else delete o[s]; }
+    if(L[k]||X[k]) M[k]=o; }
+  return {M, lost:r.kept}; }
 function bMerge(d, mine, theirs){
   const L=BPEND[d] || mine;   /* newer edits typed while this save was on its way */
-  const {M, lost, whole}=mergeBoard(BD && BD.baseB[d], L, theirs);
+  const bb=[BD && BD.baseB[d], BBASE0[d]].find(x=>x && (+x.updated||0)===(+L.base||0)) || null;   /* the table this edit started from (kept with the queue after a reopen) */
+  const {M, lost, whole}=mergeBoard(bb, L, theirs);
   M.date=d; M.base=+theirs.updated||0; M.updated=Date.now(); delete M._re;
   if(BD){ BD.baseB[d]=JSON.parse(JSON.stringify(theirs)); }
   S.boards=S.boards||{}; S.boards[d]=JSON.parse(JSON.stringify(theirs));
@@ -2219,11 +2245,12 @@ function bMerge(d, mine, theirs){
     try{ localStorage.setItem(KB(d), JSON.stringify(live)); }catch(e){}
     if(BD.date && (d===BD.date || d===addDays(BD.date,-1))){ const keep=SEL; renderBoard(); SEL=keep; } }
   BPEND[d]=JSON.parse(JSON.stringify(M)); if(BD) BD.saved[d]=dayKey(M); bpendSave();
-  toast(lost?'มีการแก้ตารางพร้อมกันจากเครื่องอื่น — รวมแล้ว แต่ '+lost+' แถวของเครื่องนี้ไม่พบในตารางล่าสุด โปรดตรวจ':whole?'ตารางนี้ถูกแก้จากเครื่องอื่นด้วย — ใช้ของเครื่องนี้ (ล่าสุด)':'รวมการแก้ไขกับเครื่องอื่นแล้ว'); }
+  toast(whole?'ตารางนี้ถูกแก้จากเครื่องอื่น — ใช้ตารางล่าสุดจากชีต โปรดตรวจการแก้ของเครื่องนี้':lost?'รวมการแก้ไขกับเครื่องอื่นแล้ว · '+lost+' แถวที่ลบที่เครื่องนี้ แต่อีกเครื่องเพิ่งแก้ — เก็บไว้ โปรดตรวจ':'รวมการแก้ไขกับเครื่องอื่นแล้ว'); }
 function bStamp(d, upd){ const live=BD && BD.all[d]; if(live && !BPEND[d]){ live.updated=upd; try{ localStorage.setItem(KB(d), JSON.stringify(live)); }catch(e){} }
 }
 async function flushBoards(){ if(bSaveBusy) return; clearTimeout(bSaveT); bSaveBusy=true; let fail=null;
   try{ for(const [d,blk] of Object.entries(BPEND)){ try{
+        if(blk.base==null) blk.base=0;   /* no sheet version known = "new table": the sheet answers with its table if it has one (never a blind overwrite) */
         let r=await api('saveBoard',{},{board:blk});
         if(r && typeof r==='object' && r.conflict && r.board){   /* another device saved first: put this device's changes on top of its table */
           if(BPEND[d]===blk) delete BPEND[d]; bMerge(d, blk, r.board); continue; }
@@ -2261,9 +2288,9 @@ function openBoard(D){
   BD={date:D, all:{}, blocks:[], saved:{}, pending:{}, updated:0, baseB:(BD&&BD.baseB)||{}, had:new WeakSet()};
   for(const [d,i] of [[P,0],[D,1]]){
     let b=getDay(d);
-    if(!b){ fresh=fresh||boardFromSchedule(D); b={...fresh.blocks[i], updated:0}; }
+    if(!b){ fresh=fresh||boardFromSchedule(D); b={...fresh.blocks[i], updated:0, base:0}; }
     else BD.saved[d]=dayKey(b);
-    b.date=d; BD.all[d]=b; { const r=dayRemote(d); BD.baseB[d]=r && (+r.updated||0)===(+b.base||0) ? JSON.parse(JSON.stringify(r)) : (BD.baseB[d]||null); } if(!b.hidden) BD.blocks.push(b); BD.updated=Math.max(BD.updated,b.updated||0);
+    b.date=d; BD.all[d]=b; { const r=dayRemote(d); const ok=x=>x && (+x.updated||0)===(+b.base||0); BD.baseB[d]=ok(r) ? JSON.parse(JSON.stringify(r)) : ok(BD.baseB[d]) ? BD.baseB[d] : ok(BBASE0[d]) ? BBASE0[d] : null; } if(!b.hidden) BD.blocks.push(b); BD.updated=Math.max(BD.updated,b.updated||0);
   }
   for(const b of BD.blocks){ boardGapMig(b); if(!blkEmpty(b)) BD.had.add(b); }
   for(const b of Object.values(BD.all)) if(!b.sent) b.sent=boardHalves(b);   /* starting point for "taken off → สมุดบันทึกเรือ" (no first LINE send needed) */
