@@ -3589,6 +3589,7 @@ setTimeout(()=>fitBoardWidth(false),600);
     D.forEach(x=>{ if(!up(x.ship)) return; const n=parseInt(x.n,10)||0;
       out.push([up(x.ship),'/',up(x.ref),n?`ขาดย้าย ${n} ขา`:''].filter(Boolean).join(' '));
       x.legs.forEach(l=>out.push(['ย้าย',l.t.trim(),(up(l.f)||up(l.to))?`${up(l.f)}<>${up(l.to)}`:''].filter(Boolean).join(' '))); });
+    if(out.length) out.push('@Gift Chananchida 🎁 @พี่หนึ่ง(BFF,PTT)');   /* tags at the end, like the owner's LINE message (owner 8 Dec 2026) */
     return out.join('\n\n'); }
   const showText=()=>{ $('ntText').textContent=text()||'—'; };
   function render(){
