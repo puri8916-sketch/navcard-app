@@ -1,6 +1,6 @@
-# exact versions (owner 9 Dec 2026: a new pypdf release broke ปิดการ์ด) — upgrade on purpose only, then run .auto/tests/deps_smoke.py
+# exact versions (owner 9 Dec 2026: a new pypdf release broke ปิดการ์ด; pypdf kept at 6.17 = the version that made the cards before, owner asked to go back) — upgrade on purpose only, then run .auto/tests/deps_smoke.py
 streamlit==1.66.1
-pypdf==7.3.1
+pypdf==6.17.0
 reportlab==5.1.3
 openpyxl==3.1.5
 pdfplumber==0.11.11

@@ -1,4 +1,4 @@
-# ปิดการ์ด › สร้างไฟล์ PDF รวม works on pypdf 7 (page must belong to a writer before merge_page; owner's error 9 Dec 2026)
+# ปิดการ์ด › สร้างไฟล์ PDF รวม: cards merged two per page (run with the pinned pypdf)
 import os, sys, tempfile, io
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../..'))
 import pypdf, nav_core as nc

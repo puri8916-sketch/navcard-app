@@ -574,14 +574,13 @@ def build_pdf(card_dir, report, loa_overrides=None, remarks=None, data_fixes=Non
     loa_map.update(loa_overrides)
 
     filled_pages = []
-    # pypdf 7: a page must belong to a writer before merge_page (owner's error 9 Dec 2026)
-    stage = PdfWriter()
+    # exactly the card merge used before 9 Dec 2026 (needs pypdf 6 — pinned; pypdf 7 wants the page in a writer first: stage = PdfWriter(); stage.add_page(...))
     for ship in ships:
         cn = ship['card_no']
         if cn not in card_map:
             continue
         blank_reader = PdfReader(os.path.join(card_dir, card_map[cn]))
-        blank_page = stage.add_page(blank_reader.pages[0])
+        blank_page = blank_reader.pages[0]
         overlay_page = build_overlay(
             ship, loa_map.get(cn),
             remark_lines=remarks.get(cn),
