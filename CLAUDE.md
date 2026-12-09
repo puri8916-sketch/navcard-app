@@ -8,6 +8,7 @@ Songkhla pilot web app "SKP·Port Premium" (Streamlit Cloud, deploys from `main`
 - Ask before ambiguous or behaviour-changing work (offer 2–4 ranked options); small cosmetic edits: just do them.
 - Use installed skills (superpowers) only where worth the tokens: hard/multi-device bugs, big features. Not for small edits.
 - Never put secrets (sheet KEYS, passwords) in the repo. `apps_script/Navcard.gs` keeps placeholder KEYS; the owner's copy has real ones.
+- `requirements.txt` pins exact versions (a new pypdf broke ปิดการ์ด, 9 Dec 2026): upgrade one on purpose, run `.auto/tests/deps_smoke.py` + `build_pdf_pypdf7.py` in a venv with the new versions first.
 - No paid AI/OCR services (owner declined image recognition that costs money).
 
 ## Autonomous work (scheduled task "navcard auto-dev"; continuous, no per-run task limit)
