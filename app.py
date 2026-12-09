@@ -11,7 +11,7 @@ import streamlit.components.v1 as components
 
 import nav_core as nc
 import report_core as rc_core
-from datetime import date
+from datetime import date, timedelta
 import importlib as _importlib
 # Streamlit Cloud re-runs app.py after an update but keeps the old helper modules in memory;
 # reload them when they are older than this app.py (missing new functions -> AttributeError)
@@ -846,12 +846,39 @@ with st.container():   # the ×3.2808 calculator moved to a button in สมุ�
 
         _bp = st.session_state.get("built_pdf")
         if _bp and _bp.get("sig") == st.session_state.get("up_sig"):
-            # Hotmail/Outlook blocks the card PDF as spam (9 Dec 2026) but lets the same PDF through inside a .zip: the zip is the main download
-            if "zip" not in _bp:
-                _zb = io.BytesIO()
-                with zipfile.ZipFile(_zb, "w", zipfile.ZIP_DEFLATED) as _z:
-                    _z.writestr(_bp["name"], _bp["data"])
-                _bp["zip"] = _zb.getvalue()
+            # Hotmail/Outlook blocks the card PDF as spam (9 Dec 2026) but lets the same PDF through inside a .zip: the zip is the main
+            # download and holds the merged cards + the month report file(s) of the closed days (owner 9 Dec 2026: one file to attach)
+            _sp2 = _close_span()
+            if not _sp2:
+                _t = st.session_state.get("upload_dt") or nc.thai_now()
+                _t = _t.date() if hasattr(_t, "date") else _t
+                _sp2 = (_t, _t)
+            _span_days = [(_sp2[0] + timedelta(days=i)).isoformat() for i in range((_sp2[1] - _sp2[0]).days + 1)]
+            _zfiles, _zwarn = [(_bp["name"], _bp["data"])], ""
+            if _ctx:
+                for _ym in sorted({d[:7] for d in _span_days}):
+                    try:
+                        _mf = report_page.month_file(_ctx, _ym)
+                    except Exception as _e:
+                        _mf, _zwarn = None, f"สร้างไฟล์รายงานไม่สำเร็จ: {_e}"
+                    if _mf:
+                        _zfiles.append(_mf)
+                _miss = [d for d in _span_days if d not in _ctx["days"]]
+                if len(_zfiles) == 1 and not _zwarn:
+                    _zwarn = "ยังไม่มีไฟล์รายงานของเดือนนี้ — ZIP มีแค่การ์ดรวม (กด 💾 บันทึกลงรายงาน ในขั้นที่ 1 ก่อน)"
+                elif _miss:
+                    _zwarn = ("แท็บ " + ", ".join(report_page._label(d) for d in _miss) + " ยังไม่อยู่ในรายงาน — ถ้าวันนั้นมีการ์ด "
+                              "กด 💾 บันทึกลงรายงาน ในขั้นที่ 1 ก่อนดาวน์โหลด ZIP")
+            else:
+                _zwarn = "ยังไม่ได้เชื่อมต่อ Google Sheet — ZIP มีแค่การ์ดรวม"
+            _zb = io.BytesIO()
+            with zipfile.ZipFile(_zb, "w", zipfile.ZIP_DEFLATED) as _z:
+                for _fn, _fd in _zfiles:
+                    _z.writestr(_fn, _fd)
+            _bp["zip"] = _zb.getvalue()
+            st.caption("ZIP มี: " + " · ".join(f for f, _ in _zfiles))
+            if _zwarn:
+                st.warning(_zwarn)
             _zc1, _zc2 = st.columns([3, 2])
             _zc1.download_button("⬇️ ดาวน์โหลดไฟล์ ZIP (แนบส่งเมล์)", _bp["zip"], file_name=_bp["name"][:-4] + ".zip", mime="application/zip",
                                  key="dl_built_zip", type="primary", width="stretch")

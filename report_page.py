@@ -39,6 +39,16 @@ def _month_xlsx(tabs, signer, pngs):
     return c[1]
 
 
+def month_file(ctx, ym):
+    """(file name, xlsx bytes) of the month report 'YYYY-MM' as saved in the sheet — the same file as the month download; None when empty."""
+    days = ctx["days"]
+    mdays = sorted(d for d in days if d.startswith(ym))
+    if not mdays:
+        return None
+    y, m = (int(x) for x in ym.split("-"))
+    return rc.month_file_name(y, m), _month_xlsx([days[d] for d in mdays], ctx["signer"], ctx["pngs"])
+
+
 def _sref(signer):
     return {"id": signer.get("id", ""), "rank": signer["rank"], "name": signer["name"]}
 
