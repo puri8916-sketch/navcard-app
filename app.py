@@ -15,8 +15,20 @@ from datetime import date, timedelta
 import importlib as _importlib
 # Streamlit Cloud re-runs app.py after an update but keeps the old helper modules in memory;
 # reload them when they are older than this app.py (missing new functions -> AttributeError)
-if not hasattr(nc, "auto_remarks"):
-    nc = _importlib.reload(nc)
+def _fresh(mod):
+    """reload a helper module when its file changed since it was loaded (first sight in this process: reload once)"""
+    try:
+        mt = os.path.getmtime(mod.__file__)
+    except Exception:
+        return mod
+    if getattr(mod, "_skp_mtime", None) != mt:
+        mod = _importlib.reload(mod)
+        mod._skp_mtime = mt
+    return mod
+
+
+rc_core = _fresh(rc_core)   # report_page uses report_core: reload that first
+nc = _fresh(nc)
 
 st.set_page_config(page_title="SKP·Port Premium", page_icon=os.path.join(os.path.dirname(os.path.abspath(__file__)), "skp_icon.png"), layout="wide",
                    initial_sidebar_state="collapsed")
@@ -490,6 +502,7 @@ _ship_store = components.declare_component(
 
 with st.container():   # the ×3.2808 calculator moved to a button in สมุดบันทึกเรือ
     import report_page
+    report_page = _fresh(report_page)   # 9 Dec 2026: Cloud kept an old report_page → "has no attribute 'month_file'"
     st.title("📑 ปิดการ์ดประจำวัน")
 
     _store = _ship_store(key="ship_store", default=None)
