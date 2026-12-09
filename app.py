@@ -1,4 +1,5 @@
 import glob
+import io
 import json
 import os
 import shutil
@@ -845,7 +846,16 @@ with st.container():   # the ×3.2808 calculator moved to a button in สมุ�
 
         _bp = st.session_state.get("built_pdf")
         if _bp and _bp.get("sig") == st.session_state.get("up_sig"):
-            st.download_button("⬇️ ดาวน์โหลดไฟล์ PDF รวม", _bp["data"], file_name=_bp["name"], mime="application/pdf", key="dl_built_pdf")
+            # Hotmail/Outlook blocks the card PDF as spam (9 Dec 2026) but lets the same PDF through inside a .zip: the zip is the main download
+            if "zip" not in _bp:
+                _zb = io.BytesIO()
+                with zipfile.ZipFile(_zb, "w", zipfile.ZIP_DEFLATED) as _z:
+                    _z.writestr(_bp["name"], _bp["data"])
+                _bp["zip"] = _zb.getvalue()
+            _zc1, _zc2 = st.columns([3, 2])
+            _zc1.download_button("⬇️ ดาวน์โหลดไฟล์ ZIP (แนบส่งเมล์)", _bp["zip"], file_name=_bp["name"][:-4] + ".zip", mime="application/zip",
+                                 key="dl_built_zip", type="primary", width="stretch")
+            _zc2.download_button("PDF (เปิดดู / ปริ้น)", _bp["data"], file_name=_bp["name"], mime="application/pdf", key="dl_built_pdf", width="stretch")
             st.success("สร้างไฟล์เสร็จแล้ว!")
             # ✉️ copy "to" + subject for the e-mail — shown with the download (same days as the PDF's file name)
             with st.container(border=True):
