@@ -893,7 +893,7 @@ with st.container():   # the ×3.2808 calculator moved to a button in สมุ�
             if _zwarn:
                 st.warning(_zwarn)
             _zc1, _zc2 = st.columns([3, 2])
-            _zc1.download_button("⬇️ ดาวน์โหลดไฟล์ ZIP (แนบส่งเมล์)", _bp["zip"], file_name=_bp["name"][:-4] + ".zip", mime="application/zip",
+            _zc1.download_button("⬇️ ดาวน์โหลดไฟล์ ZIP (แนบส่งเมล์)", _bp["zip"], file_name=_bp["subj"] + ".zip", mime="application/zip",
                                  key="dl_built_zip", type="primary", width="stretch")
             _zc2.download_button("PDF (เปิดดู / ปริ้น)", _bp["data"], file_name=_bp["name"], mime="application/pdf", key="dl_built_pdf", width="stretch")
             st.success("สร้างไฟล์เสร็จแล้ว!")

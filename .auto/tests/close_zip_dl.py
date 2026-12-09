@@ -9,7 +9,7 @@ src = open(os.path.join(os.path.dirname(__file__), '../../app.py'), encoding='ut
 blk = src[src.index('        _bp = st.session_state.get("built_pdf")'):src.index('            st.success("สร้างไฟล์เสร็จแล้ว!")')]
 mode = st.query_params.get("mode", "ok")
 st.session_state["up_sig"] = "s"
-st.session_state.setdefault("built_pdf", {"data": b"%PDF-1.4 fake card", "name": "การ์ดประจำวันที่ 30 พ.ย.-1 ธ.ค. 69 (รวม).pdf", "subj": "x", "sig": "s"})
+st.session_state.setdefault("built_pdf", {"data": b"%PDF-1.4 fake card", "name": "การ์ดประจำวันที่ 30 พ.ย.-1 ธ.ค. 69 (รวม).pdf", "subj": "รายงานการปิดการ์ดนำร่อง วันที่ 30 พ.ย.-1 ธ.ค. 2569", "sig": "s"})
 card = lambda no: {"no": no, "agent": "PTTED", "ship": "MP PROSPECT", "imo": "", "cs": "", "loa": "70", "ev": [["ENTER", "30-11", "1700", "PSB-4", "178"]]}
 days = {"2026-11-30": {"date": "2026-11-30", "cards": [card("SGZ1/70")]}, "2026-12-01": {"date": "2026-12-01", "cards": [card("SGZ2/70")]}}
 if mode == "miss": days.pop("2026-12-01")
