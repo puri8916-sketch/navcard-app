@@ -3019,6 +3019,15 @@ const shipKey=v=>norm(baseShip(v)).replace(/^(M\.?V\.?|M\.?T\.?|T\.?B\.?)\s+/,''
    already closed (ปิดการเงิน) is done, so an out leg never lands on it (SC EMERALD, 2 Dec 2026: went into an old closed card) */
 const sailed=c=>!!(c.atd || c.pilotOut==='-CAP-' || c.capOut || c.status==='ปิดการเงิน');
 const openCall=(calls,ship)=>calls.filter(c=>shipKey(c.vessel)===shipKey(ship) && !sailed(c)).sort((a,b)=>((a.date||'')+' '+(a.eta||''))<((b.date||'')+' '+(b.eta||''))?1:-1)[0];
+/* no open record, but the ship's card already got an ATD within a day of this leg and the card is not closed (no ปิดการเงิน, no ลำดับการปิด)
+   and did not sail -CAP-: the leg was re-timed / added again (เรือเพิ่ม, owner 15 Dec 2026: an out or shift leg made a new card while the
+   ship's card was still open) → this leg goes on that card (a ship cannot sail twice without coming in again) */
+const legMs=(s,iso)=>{ const m=String(s||'').match(/^(\d{2})-(\d{2})-(\d{2})(\d{2})$/); if(!m) return NaN; const y=+iso.slice(0,4);
+  const at=yy=>Date.UTC(yy,+m[2]-1,+m[1],+m[3],+m[4]), t=Date.parse(iso.replace(' ','T')+':00Z');
+  return [y-1,y,y+1].map(at).sort((a,b)=>Math.abs(a-t)-Math.abs(b-t))[0]; };
+const recentCard=(calls,ship,iso)=>{ const t=Date.parse(iso.replace(' ','T')+':00Z');
+  return calls.filter(c=>shipKey(c.vessel)===shipKey(ship) && c.atd && c.status!=='ปิดการเงิน' && !String(c.closeNo||'').trim() && c.pilotOut!=='-CAP-' && !c.capOut
+    && Math.abs(legMs(c.atd,iso)-t)<=24*3600e3).sort((a,b)=>legMs(b.atd,iso)-legMs(a.atd,iso))[0]; };
 async function writeLog(list){
   const {NC, calls}=await loadCalls();
   const beYY=iso=>String((+iso.slice(0,4)+543)%100).padStart(2,'0'), fyYY=iso=>String((+iso.slice(0,4)+543+(+iso.slice(5,7)>=10?1:0))%100).padStart(2,'0');
@@ -3036,13 +3045,14 @@ async function writeLog(list){
       const pob=parseTime(h.pob,h.X); const c={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), ...blank(date,h), eta:T, order:lt(pob||dt), pilotIn:pil(h.pilot), berth:h.berth, draughtIn:h.drf};
       calls.push(c); touched.set(c.id,c); continue; }
     const shift=String(h.berth).includes('<>');
-    let c=open(h.ship);
+    let c=open(h.ship), fix=false;
+    if(!c){ c=recentCard(calls,h.ship,dt); fix=!!c; }
     if(shift){ const [fb,tb]=String(h.berth).split('<>').map(x=>x.trim());
       if(c && (c.shifts||[]).some(x=>x.order===T)) continue;
       if(!c){ c={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), ...blank(date,h)}; calls.push(c); }
       c.shifts=[...(c.shifts||[]), {order:T,pilot:pil(h.pilot),capTime:'',fromBerth:fb||'',berth:tb||'',draught:h.drf,agent:h.agent}]; }
     else { if(calls.some(c=>same(c,h.ship) && c.atd===T)) continue;
-      if(c && h.inv){   /* แยกใบแจ้งหนี้: the inbound record gets แยกใบแจ้งหนี้ + this ATD on its ออก side; a new record (ออก only) gets แยกใบแจ้งหนี้ + the inbound ETA on its เข้า side */
+      if(c && h.inv && !fix){   /* แยกใบแจ้งหนี้: the inbound record gets แยกใบแจ้งหนี้ + this ATD on its ออก side; a new record (ออก only) gets แยกใบแจ้งหนี้ + the inbound ETA on its เข้า side */
         Object.assign(c,{atd:T, invOut:true}); c.updated=Date.now(); touched.set(c.id,c);
         const n={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), ...blank(date,h), eta:c.eta||'', invIn:true, order:'', berth:c.berth||'', loa:c.loa||h.loa,
           atd:T, pilotOut:pil(h.pilot), draughtOut:h.drf, agent:h.agent, agentOut:h.agent};
