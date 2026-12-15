@@ -22,11 +22,11 @@ for(const w of [1280,390]){const p=await b.newPage({viewport:{width:w,height:900
  docs=[{...base,id:'cA',vessel:'TC JUPITER',eta:'13-12-2200'},{...base,id:'cB',vessel:'SK ARCTIK',eta:'11-12-1200',atd:'13-12-2030'},{...base,id:'cC',vessel:'BAHTERA MULIA',eta:'13-12-1000'}].map(c=>({col:'calls',id:c.id,doc:c}));
  await p.evaluate(()=>{try{localStorage.removeItem('navsync_v1')}catch(e){}});
  await p.evaluate(X=>askLog([
-   {side:'L',ship:'TC JUPITER',X,t:'2300',pob:'2300',berth:'PSB-4',pilot:'189',agent:'PTTED',drf:''},
-   {side:'R',ship:'SK ARCTIK',X,t:'2200',berth:'PSB-1',pilot:'218',agent:'BFF',drf:''},
-   {side:'R',ship:'BAHTERA MULIA',X,t:'1500',berth:'PTT-A<>PSB-4',pilot:'234',agent:'PTTED',drf:''},
-   {side:'L',ship:'NEW SHIP',X,t:'1800',pob:'1800',berth:'PSB-2',pilot:'178',agent:'BFF',drf:''},
-   {side:'R',ship:'NEW SHIP',X,t:'2330',berth:'PSB-2',pilot:'178',agent:'BFF',drf:''}]),X);
+   {side:'L',ship:'TC JUPITER',X,t:'2300',pob:'2300',berth:'PSB-4',pilot:'189',agent:'PTTED',drf:'4.5'},
+   {side:'R',ship:'SK ARCTIK',X,t:'2200',berth:'PSB-1',pilot:'218',agent:'BFF',drf:'4.5'},
+   {side:'R',ship:'BAHTERA MULIA',X,t:'1500',berth:'PTT-A<>PSB-4',pilot:'234',agent:'PTTED',drf:'4.5'},
+   {side:'L',ship:'NEW SHIP',X,t:'1800',pob:'1800',berth:'PSB-2',pilot:'178',agent:'BFF',drf:'4.5'},
+   {side:'R',ship:'NEW SHIP',X,t:'2330',berth:'PSB-2',pilot:'178',agent:'BFF',drf:'4.5'}]),X);
  await p.waitForTimeout(800);
  const t=await p.locator('.lg-box .lg-row').evaluateAll(rs=>rs.map(r=>r.querySelector('b').textContent+' | '+(r.querySelector('.lg-plan')||{}).textContent));
  console.log(t.join('\n'));
