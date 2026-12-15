@@ -541,6 +541,7 @@ html.only-notice body{padding-bottom:0!important}
 .mail-bad{color:#D0021B;font-size:15px;margin-bottom:6px}
 .lg-list{max-height:50vh;overflow:auto;margin:10px 0;border:1px solid var(--line);border-radius:8px}
 .lg-row{display:flex;gap:10px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line);font-size:17px;cursor:pointer}
+.lg-row{flex-wrap:wrap}.lg-plan{flex-basis:100%;font-size:14px;padding-left:30px;color:#5f6368}.lg-plan.p-fix{color:#B45309;font-weight:700}.lg-plan.p-skip{color:#80868b}.lg-plan.p-new{color:#1a73e8}.lg-plan.p-open{color:#188038}
 .lg-row:last-child{border-bottom:0}.lg-row input{width:20px;height:20px}
 .lg-row>label.lg-main{display:flex;gap:10px;align-items:center;flex:1;min-width:0;cursor:pointer}
 .lg-inv{display:inline-flex;align-items:center;gap:4px;font-size:14px;white-space:nowrap;padding:2px 8px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
@@ -2943,11 +2944,26 @@ async function askLog(list){
   /* แยกใบแจ้งหนี้: an ออก (not ย้าย) leg whose agent differs from the open inbound record in the log → ticked in advance; untick to log it as usual */
   let calls=null; try{ calls=(await loadCalls()).calls; }catch(e){}
   const isOut=h=>h.side==='R' && !String(h.berth).includes('<>');
+  /* what บันทึก will do for each ship, worked out in order (an arrival in this list is the card for its own shift / out below it) */
+  const plans=list.map(()=>null);
+  if(calls){ const sim=calls.map(c=>({...c, shifts:[...(c.shifts||[])]}));
+    list.forEach((h,i)=>{ const dt=parseTime(h.t,h.X); if(!dt) return; const p=legPlan(sim,h,dt), T=ltLog(dt); plans[i]=p;
+      if(p.mode==='skip') return; const sh=String(h.berth).includes('<>');
+      if(h.side==='L'){ if(p.mode==='fix'){ p.was=p.c.eta; p.c.eta=T; } else sim.push({vessel:baseShip(h.ship), eta:T, atd:'', shifts:[], _new:1}); return; }
+      if(!p.c){ p.c={vessel:baseShip(h.ship), eta:'', atd:'', shifts:[], _new:1}; sim.push(p.c); }
+      if(sh) p.c.shifts.push({order:T}); else { p.was=p.c.atd; p.c.atd=T; } }); }
+  const planTxt=(h,p)=>{ if(!p) return ''; const c=p.c||{}, sh=String(h.berth).includes('<>');
+    if(p.mode==='skip') return ['p-skip','มีในสมุดแล้ว — ไม่ลงซ้ำ'];
+    if(p.mode==='new') return ['p-new','สร้างการ์ดใหม่'];
+    if(c._new) return ['p-open','ลงการ์ดใหม่ของขาเข้าข้างบน'];
+    if(h.side==='L') return ['p-fix',`แก้เวลาเข้าในการ์ดเดิม (เข้า ${p.was||c.eta} → ${ltLog(parseTime(h.t,h.X))})`];
+    if(p.mode==='fix') return ['p-fix', sh?`เพิ่มในการ์ดเดิมที่ออกไปแล้ว (เข้า ${c.eta||'-'} · ออก ${c.atd})`:`แก้เวลาออกในการ์ดเดิม (ออก ${p.was||c.atd} → ${ltLog(parseTime(h.t,h.X))})`];
+    return ['p-open',`ลงการ์ด เข้า ${c.eta||'-'}`]; };
   const inv=list.map(h=>{ if(!calls || !isOut(h)) return false; const c=openCall(calls,baseShip(h.ship)); return !!(c && norm(h.agent) && norm(c.agent||c.agentOut) && norm(h.agent)!==norm(c.agent||c.agentOut)); });
   const M=document.createElement('div'); M.className='crop-m';
   M.innerHTML=`<div class="crop-box lg-box lg-log" role="dialog" aria-modal="true" aria-label="บันทึกลงสมุดบันทึกเรือ"><h3>บันทึกลงสมุดบันทึกเรือ</h3>
     <div class="crop-hint">เรือที่เพิ่งลบออกจากตาราง (ถือว่าทำแล้วตามเวลาในตาราง) · ลำไหนไม่ต้องบันทึก เอาติ๊กออกแล้วกดบันทึก</div>
-    <div class="lg-list">${list.map((h,i)=>`<div class="lg-row"><label class="lg-main"><input type="checkbox" data-i="${i}" checked><b>${esc(h.ship)}</b><span class="lg-k k${kind(h)}">${kind(h)}</span><span class="num">${esc(h.t)}</span><span>${esc(h.berth)}</span><span class="pc">${esc(h.pilot)}</span></label>${isOut(h) && (!calls || openCall(calls,baseShip(h.ship)))?`<label class="lg-inv${inv[i]?' on':''}" title="สร้างเรือใหม่ในสมุดเฉพาะขาออก (เอเยนต์ต่างจากขาเข้า)"><input type="checkbox" data-v="${i}"${inv[i]?' checked':''}>แยกใบแจ้งหนี้</label>`:''}</div>`).join('')}</div>
+    <div class="lg-list">${list.map((h,i)=>`<div class="lg-row"><label class="lg-main"><input type="checkbox" data-i="${i}" checked><b>${esc(h.ship)}</b><span class="lg-k k${kind(h)}">${kind(h)}</span><span class="num">${esc(h.t)}</span><span>${esc(h.berth)}</span><span class="pc">${esc(h.pilot)}</span></label>${isOut(h) && (!calls || openCall(calls,baseShip(h.ship)))?`<label class="lg-inv${inv[i]?' on':''}" title="สร้างเรือใหม่ในสมุดเฉพาะขาออก (เอเยนต์ต่างจากขาเข้า)"><input type="checkbox" data-v="${i}"${inv[i]?' checked':''}>แยกใบแจ้งหนี้</label>`:''}${(t=>t?`<div class="lg-plan ${t[0]}">→ ${esc(t[1])}</div>`:'')(planTxt(h,plans[i]))}</div>`).join('')}</div>
     <div class="crop-row end"><button type="button" class="btn primary lg-ok" data-a="ok">บันทึก</button></div></div>`;
   document.body.appendChild(M); M.querySelector('.lg-ok').focus();   /* owner 27 Nov 2026: บันทึก must be pressed before anything else (no ไม่บันทึก, no closing by a tap outside) */
   M.addEventListener('change',e=>{ const v=e.target.closest('input[data-v]'); if(v) v.parentElement.classList.toggle('on',v.checked); });
@@ -3028,6 +3044,17 @@ const legMs=(s,iso)=>{ const m=String(s||'').match(/^(\d{2})-(\d{2})-(\d{2})(\d{
 const recentCard=(calls,ship,iso)=>{ const t=Date.parse(iso.replace(' ','T')+':00Z');
   return calls.filter(c=>shipKey(c.vessel)===shipKey(ship) && c.atd && c.status!=='ปิดการเงิน' && !String(c.closeNo||'').trim() && c.pilotOut!=='-CAP-' && !c.capOut
     && Math.abs(legMs(c.atd,iso)-t)<=24*3600e3).sort((a,b)=>legMs(b.atd,iso)-legMs(a.atd,iso))[0]; };
+const ltLog=dt=>`${dt.slice(8,10)}-${dt.slice(5,7)}-${dt.slice(11,13)}${dt.slice(14,16)}`;   /* 31-10-0930 like the log */
+/* where a leg taken off the board goes in the log: skip (already there) · open (the ship's open card) · fix (an open card whose arrival is
+   within 12 h = the arrival re-timed / typed again; or a card that sailed within 24 h, see recentCard) · new (owner 15 Dec 2026: duplicate cards) */
+function legPlan(calls,h0,dt){ const ship=baseShip(h0.ship), T=ltLog(dt), same=c=>shipKey(c.vessel)===shipKey(ship), t=Date.parse(dt.replace(' ','T')+':00Z');
+  if(h0.side==='L'){ if(calls.some(c=>same(c) && c.eta===T)) return {mode:'skip'};
+    const c=calls.filter(c=>same(c) && !sailed(c) && c.eta && Math.abs(legMs(c.eta,dt)-t)<=12*3600e3).sort((a,b)=>Math.abs(legMs(a.eta,dt)-t)-Math.abs(legMs(b.eta,dt)-t))[0];
+    return c?{mode:'fix',c}:{mode:'new'}; }
+  let c=openCall(calls,ship), mode='open'; if(!c){ c=recentCard(calls,ship,dt); mode=c?'fix':'new'; }
+  if(String(h0.berth).includes('<>')){ if(c && (c.shifts||[]).some(x=>x.order===T)) return {mode:'skip',c}; }
+  else if(calls.some(x=>same(x) && x.atd===T)) return {mode:'skip'};
+  return {mode,c}; }
 async function writeLog(list){
   const {NC, calls}=await loadCalls();
   const beYY=iso=>String((+iso.slice(0,4)+543)%100).padStart(2,'0'), fyYY=iso=>String((+iso.slice(0,4)+543+(+iso.slice(5,7)>=10?1:0))%100).padStart(2,'0');
@@ -3040,18 +3067,18 @@ async function writeLog(list){
     atd:'',invOut:false,paknam:'',pilotOut:'',capOut:'',draughtOut:'',agentOut:h.agent,remark:'',status:'',closeNo:'',cnAt:0,shifts:[],t:Date.now(),updated:Date.now(),marks:{}});
   const ops=[], touched=new Map();
   for(const h0 of list){ const h={...h0, ship:baseShip(h0.ship)}; const dt=parseTime(h.t,h.X); const T=lt(dt), date=dt.slice(0,10);
+    const plan=legPlan(calls,h,dt); if(plan.mode==='skip') continue;
     if(h.side==='L'){
-      if(calls.some(c=>same(c,h.ship) && c.eta===T)) continue;
-      const pob=parseTime(h.pob,h.X); const c={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), ...blank(date,h), eta:T, order:lt(pob||dt), pilotIn:pil(h.pilot), berth:h.berth, draughtIn:h.drf};
+      const pob=parseTime(h.pob,h.X);
+      if(plan.mode==='fix'){ const c=plan.c; Object.assign(c,{eta:T, order:lt(pob||dt), pilotIn:pil(h.pilot)||c.pilotIn, berth:h.berth||c.berth, draughtIn:h.drf||c.draughtIn, agent:h.agent||c.agent});
+        c.updated=Date.now(); touched.set(c.id,c); continue; }   /* arrival re-timed: the card it already has */ const c={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), ...blank(date,h), eta:T, order:lt(pob||dt), pilotIn:pil(h.pilot), berth:h.berth, draughtIn:h.drf};
       calls.push(c); touched.set(c.id,c); continue; }
     const shift=String(h.berth).includes('<>');
-    let c=open(h.ship), fix=false;
-    if(!c){ c=recentCard(calls,h.ship,dt); fix=!!c; }
+    let c=plan.c||null; const fix=plan.mode==='fix';
     if(shift){ const [fb,tb]=String(h.berth).split('<>').map(x=>x.trim());
-      if(c && (c.shifts||[]).some(x=>x.order===T)) continue;
       if(!c){ c={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), ...blank(date,h)}; calls.push(c); }
       c.shifts=[...(c.shifts||[]), {order:T,pilot:pil(h.pilot),capTime:'',fromBerth:fb||'',berth:tb||'',draught:h.drf,agent:h.agent}]; }
-    else { if(calls.some(c=>same(c,h.ship) && c.atd===T)) continue;
+    else {
       if(c && h.inv && !fix){   /* แยกใบแจ้งหนี้: the inbound record gets แยกใบแจ้งหนี้ + this ATD on its ออก side; a new record (ออก only) gets แยกใบแจ้งหนี้ + the inbound ETA on its เข้า side */
         Object.assign(c,{atd:T, invOut:true}); c.updated=Date.now(); touched.set(c.id,c);
         const n={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), ...blank(date,h), eta:c.eta||'', invIn:true, order:'', berth:c.berth||'', loa:c.loa||h.loa,
