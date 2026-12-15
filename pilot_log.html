@@ -64,6 +64,16 @@ input[type=date]{border:1px solid var(--line);background:var(--surface);border-r
 #addBtn.addship{font-size:17px;font-weight:700;padding:9px 22px;border-radius:8px;margin-right:6px;box-shadow:0 2px 8px rgba(0,0,0,.22)}#addBtn.addship:hover{filter:brightness(1.1)}
 #addShift.shiftbtn{background:var(--pen-red);border-color:var(--pen-red);color:#fff;font-weight:700;font-size:16px;padding:8px 18px;border-radius:8px;box-shadow:0 2px 6px rgba(194,38,30,.35)}#addShift.shiftbtn:hover{filter:brightness(1.08)}
 :root[data-theme="dark"] #addShift.shiftbtn{color:#1a0d0c}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #addShift.shiftbtn{color:#1a0d0c}}
+.dupbtn{background:#FFF4E5;border-color:#E8710A;color:#B45309;font-weight:700}
+.dup-m{position:fixed;inset:0;background:rgb(0 0 0/.45);z-index:9000;display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto}
+.dup-box{background:var(--surface);color:var(--ink);border-radius:14px;max-width:980px;width:100%;padding:16px 18px;box-shadow:0 10px 40px rgb(0 0 0/.3);font-size:17px}
+.dup-box h3{margin:0 0 4px;font-size:22px}.dup-hint{color:var(--muted);font-size:15px;margin-bottom:10px}
+.dup-g{border:1px solid var(--line);border-radius:12px;padding:10px;margin:10px 0}
+.dup-gh{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px;margin-bottom:8px}.dup-gh .sp{flex:1}
+.dup-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.dup-c{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:3px}
+.dup-c .k{color:var(--muted);font-size:14px;margin-right:6px}.dup-c .acts{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
+.dup-c .bad{color:#c5221f;font-weight:700}
 .btn.grpA{background:var(--gA-bg);border-color:var(--gA-bd);color:var(--gA-ink)}.btn.grpA:hover{filter:brightness(.96)}
 .btn.grpB{background:var(--gB-bg);border-color:var(--gB-bd);color:var(--gB-ink)}.btn.grpB:hover{filter:brightness(.96)}
 :root{--gA-bg:#e8f0fd;--gA-bd:#9db8ea;--gA-ink:#1c3fa6;--gB-bg:#e9f6ec;--gB-bd:#92c9a0;--gB-ink:#16612a}
@@ -449,6 +459,7 @@ body.ay-mode #view-log,body.ay-mode #view-ves,body.ay-mode #view-cfg,body.ay-mod
         <span class="hint" id="hlHint" hidden>คลิกช่องเพื่อใส่สี · คลิกซ้ำเพื่อลบ · Esc เลิก</span>
       </div>
       <div class="cmenu" id="cellMenu" role="menu" hidden></div>
+      <button class="btn dupbtn" id="dupBtn" type="button" hidden title="การ์ดของเรือลำเดียวกันที่ยังไม่ปิด เวลาทับ/ติดกัน — น่าจะบันทึกซ้ำ">⚠ การ์ดซ้ำ <b id="dupN"></b></button>
       <div class="rptmenu"><button class="btn" id="rptBtn" type="button" aria-haspopup="menu" aria-expanded="false">รายงาน ▾</button><div class="rptpop" id="rptPop" role="menu" hidden>
       <button class="btn grpA" id="wordBtn" type="button" hidden title="ไฟล์ Word รายการเรือ เข้า-ออก (SAMARN)">รายงานSMS</button>
       <button class="btn grpA" id="pdfBtn" type="button" hidden>สมุดประจำเดือน</button>
@@ -809,7 +820,7 @@ function renderLog(){
   const bx=document.querySelector("#view-log .tablebox"),view=[curDate,scope,closeF,cfMonV].join("|"),same=view===lastView,st=bx?bx.scrollTop:0,sl=bx?bx.scrollLeft:0,wy=window.scrollY;
   renderLog0();lastView=view;
   if(same){if(bx&&(bx.scrollTop!==st||bx.scrollLeft!==sl)){bx.scrollTop=st;bx.scrollLeft=sl}if(window.scrollY!==wy)window.scrollTo(window.scrollX,wy)}}
-function renderLog0(){if(window.__ONLY__==="ay")setTimeout(renderAy,0);requestAnimationFrame(fitTable);
+function renderLog0(){if(window.__ONLY__==="ay")setTimeout(renderAy,0);try{dupCount()}catch(e){}requestAnimationFrame(fitTable);
   calls=allCalls.filter(c=>c.date===curDate);
   const body=$("logBody");body.replaceChildren();
   $("sCount").textContent=calls.length;
@@ -1114,6 +1125,60 @@ function pdfInfo(){
  b.onclick=e=>{e.stopPropagation();set(pop.hidden)};pop.addEventListener("click",()=>set(false));
  document.addEventListener("click",e=>{if(!pop.hidden&&!e.target.closest(".rptmenu"))set(false)});
  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!pop.hidden)set(false)});addEventListener("scroll",()=>{if(!pop.hidden)set(false)},true)}
+/* ---------- การ์ดซ้ำ (owner 15 Dec 2026): cards of one ship, both not closed (no ปิดการเงิน, no ลำดับการปิด), whose times overlap,
+   or that follow within 24 h when the first never sailed (no ATD) or the second never came in (no ETA) — a ship cannot do that twice.
+   แยกใบแจ้งหนี้ pairs are left alone. Each group: keep one card (the others' empty fields + shifts go into it, they are deleted) or
+   delete one, or mark "ไม่ซ้ำ" (kept on this device). ---------- */
+const dEsc=v=>String(v??"").replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
+const dKey=s=>String(s||"").toUpperCase().replace(/ทัก\s*\d+\s*ลำ/g,"").replace(/^(M\.?V\.?|M\.?T\.?)\s+/,"").replace(/[^A-Z0-9฀-๿]/g,"");
+const dMs=(s,iso)=>{const m=String(s||"").match(/^(\d{1,2})-(\d{1,2})-(\d{2})(\d{2})/);if(!m)return NaN;const y0=+String(iso||"").slice(0,4)||new Date().getFullYear(),dm=+String(iso||"").slice(5,7);
+  let y=y0;if(dm===1&&+m[2]===12)y--;if(dm===12&&+m[2]===1)y++;return Date.UTC(y,+m[2]-1,+m[1],+m[3],+m[4])};
+const dOpenC=c=>c.status!=="ปิดการเงิน"&&!String(c.closeNo||"").trim();
+const dSpan=c=>{const t=[c.eta,c.capIn,c.order,...(c.shifts||[]).map(x=>x.order),c.atd,c.capOut].map(x=>dMs(x,c.date)).filter(Number.isFinite);return t.length?[Math.min(...t),Math.max(...t)]:null};
+const DUPK="pl_dupign",dupIgn=()=>{try{return new Set(JSON.parse(localStorage.getItem(DUPK)||"[]"))}catch(e){return new Set()}};
+const pairK=(a,b)=>[a,b].sort().join("|");
+function dupPair(a,b){const A=dSpan(a),B=dSpan(b);if(!A||!B)return false;
+  if((invOut(a)||invIn(a))&&(invOut(b)||invIn(b)))return false;   /* แยกใบแจ้งหนี้ */
+  const [p,q,P,Q]=A[0]<=B[0]?[a,b,A,B]:[b,a,B,A];
+  if(Q[0]<P[1])return true;   /* times overlap */
+  const gap=Q[0]-P[1];if(gap>24*3600e3)return false;
+  const sailed=!!(p.atd||p.capOut||p.pilotOut==="-CAP-"),came=!!(q.eta||q.capIn||q.pilotIn==="-CAP-");
+  return !sailed||!came}
+function dupGroups(){const ign=dupIgn(),by=new Map();
+  for(const c of allCalls){if(!dOpenC(c))continue;const k=dKey(c.vessel);if(!k)continue;if(!by.has(k))by.set(k,[]);by.get(k).push(c)}
+  const out=[];for(const L of by.values()){if(L.length<2)continue;const par=L.map((_,i)=>i),f=i=>par[i]===i?i:(par[i]=f(par[i]));
+    for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++)if(!ign.has(pairK(L[i].id,L[j].id))&&dupPair(L[i],L[j]))par[f(i)]=f(j);
+    const g=new Map();L.forEach((c,i)=>{const r=f(i);if(!g.has(r))g.set(r,[]);g.get(r).push(c)});
+    for(const x of g.values())if(x.length>1)out.push(x.sort((a,b)=>(dSpan(a)||[0])[0]-(dSpan(b)||[0])[0]))}
+  return out.sort((a,b)=>(dSpan(b[0])||[0])[0]-(dSpan(a[0])||[0])[0])}
+function dupCount(){const n=dupGroups().length;$("dupBtn").hidden=!n;$("dupN").textContent=n||""}
+const DUPF=["job","from","loa","loaM","lbp","ng","agent","eta","order","pilotIn","capIn","berth","draughtIn","atd","paknam","pilotOut","capOut","draughtOut","agentOut","remark","towId"];
+async function dupMerge(keep,others){const K={...keep};delete K.id;
+  for(const o of others){for(const f of DUPF)if(!String(K[f]??"").trim()&&String(o[f]??"").trim())K[f]=o[f];
+    const have=new Set((K.shifts||[]).map(x=>x.order));K.shifts=[...(K.shifts||[]),...(o.shifts||[]).filter(x=>!have.has(x.order))]}
+  K.shifts=(K.shifts||[]).slice().sort((a,b)=>dMs(a.order,K.date)-dMs(b.order,K.date));K.updated=Date.now();
+  await db.collection("calls").doc(keep.id).set(K);for(const o of others)await db.collection("calls").doc(o.id).delete()}
+function dupShow(){
+  const old=document.querySelector(".dup-m");if(old)old.remove();
+  const G=dupGroups(),M=document.createElement("div");M.className="dup-m";
+  const ln=(k,v,cls)=>v?`<div${cls?` class="${cls}"`:""}><span class="k">${k}</span>${dEsc(v)}</div>`:"";
+  const card=(c,gi)=>{const odd=c.pilotIn&&!/^(\d+|-CAP-)$/.test(String(c.pilotIn).trim());
+    return `<div class="dup-c"><div><b>แท็บ ${dEsc(c.date?beTab(c.date):"-")}</b></div>${ln("เข้า",[c.eta||c.capIn,c.berth,c.pilotIn].filter(Boolean).join(" · "),odd?"bad":"")}
+    ${(c.shifts||[]).map(x=>ln("ย้าย",[x.order,(x.fromBerth||"")+"→"+(x.berth||""),x.pilot].filter(Boolean).join(" · "))).join("")}
+    ${ln("ออก",[c.atd||c.capOut,c.pilotOut].filter(Boolean).join(" · "))}${ln("Agent",c.agent||c.agentOut)}${ln("Remark",c.remark)}
+    ${canWrite?`<div class="acts"><button class="btn primary" type="button" data-keep="${gi}|${c.id}">เก็บใบนี้ (รวมใบอื่น)</button><button class="btn" type="button" data-del="${gi}|${c.id}">ลบใบนี้</button></div>`:""}</div>`};
+  M.innerHTML=`<div class="dup-box" role="dialog" aria-modal="true" aria-label="การ์ดซ้ำ"><div class="dup-gh"><h3>การ์ดซ้ำ (${G.length})</h3><span class="sp"></span><button class="btn" type="button" data-x>ปิด</button></div>
+    <div class="dup-hint">เรือลำเดียวกัน ยังไม่ปิดการ์ด เวลาทับกันหรือต่อกัน (ยังไม่ออกแต่เข้าใหม่ / ออกซ้ำโดยไม่ได้เข้า) · <b>เก็บใบนี้</b> = ช่องที่ใบนี้ว่างเติมจากใบอื่น + รวมขาย้าย แล้วลบใบอื่น (ช่องที่มีทั้งสองใบใช้ของใบที่เก็บ — ตรวจในฟอร์มที่เปิดให้) · ตัวแดง = ช่อง ผก. มีตัวหนังสือแปลก (บันทึกผิดช่อง)</div>
+    ${G.length?G.map((g,gi)=>`<div class="dup-g"><div class="dup-gh">${dEsc(g[0].vessel)} <span class="sp"></span><button class="linkbtn" type="button" data-ign="${gi}">ไม่ซ้ำ (ซ่อน)</button></div><div class="dup-cards">${g.map(c=>card(c,gi)).join("")}</div></div>`).join(""):`<div class="hint">ไม่พบการ์ดซ้ำ</div>`}</div>`;
+  document.body.appendChild(M);
+  M.addEventListener("click",async e=>{const t=e.target;if(t===M||t.closest("[data-x]")){M.remove();return}
+    const ig=t.closest("[data-ign]");if(ig){const g=G[+ig.dataset.ign],s=dupIgn();for(let i=0;i<g.length;i++)for(let j=i+1;j<g.length;j++)s.add(pairK(g[i].id,g[j].id));
+      try{localStorage.setItem(DUPK,JSON.stringify([...s]))}catch(x){}dupCount();dupShow();return}
+    const kb=t.closest("[data-keep],[data-del]");if(!kb||!canWrite)return;const [gi,id]=(kb.dataset.keep||kb.dataset.del).split("|"),g=G[+gi],c=g.find(x=>x.id===id);
+    try{if(kb.dataset.del){if(!confirm(`ลบการ์ด ${c.vessel} (${c.eta||c.atd||""}) ?`))return;await db.collection("calls").doc(id).delete();toast("ลบการ์ดแล้ว");dupCount();dupShow();return}
+      const others=g.filter(x=>x.id!==id);await dupMerge(c,others);toast(`รวม ${others.length+1} ใบเป็นใบเดียวแล้ว — ตรวจข้อมูลในฟอร์ม`);M.remove();dupCount();
+      const k=allCalls.find(x=>x.id===id);if(k)openEditor(k)}catch(err){toast("ทำไม่สำเร็จ ("+(err.code||err.message)+")")}})}
+$("dupBtn").onclick=dupShow;
 $("pdfBtn").onclick=()=>{const b=$("pdfBar");b.hidden=!b.hidden;if(!b.hidden){const ym=curDate.slice(0,7);if(!$("pdfFrom").value)$("pdfFrom").value=ym;if(!$("pdfTo").value)$("pdfTo").value=ym;$("pdfMsg").textContent="";pdfInfo()}};
 $("pdfClose").onclick=()=>{$("pdfBar").hidden=true};
 $("pdfFrom").addEventListener("input",pdfInfo);$("pdfTo").addEventListener("input",pdfInfo);
