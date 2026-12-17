@@ -2171,7 +2171,9 @@ function boardSave(){
   try{ refreshSent(); }catch(e){}
   try{ logGoneNow(); }catch(e){}
   for(const b of BD.blocks) for(const r of b.rows) if(r.st){ for(const sd of Object.keys(r.st)){ const a=sd==='L'?0:9, z=sd==='L'?9:17; if(!r.c.slice(a,z).some(v=>String(v).trim())) delete r.st[sd]; } if(!Object.keys(r.st).length) delete r.st; }   /* ship taken off → its ขึ้นแล้ว mark goes too */ const now=Date.now(), changed=[]; setTimeout(undoSave,0);
-  for(const d of Object.keys(BD.all)){ const vis=BD.blocks.find(x=>x.date===d); if(vis){ vis.hidden=false; BD.all[d]=vis; } else BD.all[d].hidden=true; }
+  for(const d of Object.keys(BD.all)){ const vis=BD.blocks.find(x=>x.date===d), prev=BD.all[d];
+    if(vis){ if(vis!==prev && prev && prev.base!=null) vis.base=prev.base;   /* a table put back by ↶ / ↷ / ดึงตาราง keeps the sheet version this device has now (an old one made the save look stale) */
+      vis.hidden=false; BD.all[d]=vis; } else BD.all[d].hidden=true; }
   for(const blk of Object.values(BD.all)){
     const k=dayKey(blk); if(BD.saved[blk.date]===k) continue;      // only days that really changed are written
     BD.saved[blk.date]=k; blk.updated=now; changed.push(blk);
@@ -2844,7 +2846,11 @@ $('linePull').addEventListener('click',()=>{
   { const key=(d,side,row)=>{ const a=side==='L'?0:9, tc=side==='L'?4:13; return `${d}|${side}|${baseShip(row.c[a+1])}|${String(row.c[tc]||'').trim()}`; }, on=new Set();   /* ผก. ขึ้นลำนี้ survives a pull */
     BD.blocks.forEach(b=>b.rows.forEach(r=>{ if(r.st) for(const sd of Object.keys(r.st)) on.add(key(b.date,sd,r)); }));
     nb.blocks.forEach(b=>b.rows.forEach(r=>{ for(const sd of ['L','R']) if(on.has(key(b.date,sd,r))){ r.st=r.st||{}; r.st[sd]=1; } })); } const dd=+String($('lineSince').value||'').replace(/\D/g,''); if(dd && dd===+S.D.slice(8,10)){ const keep=BD.blocks.filter(x=>x.date!==S.D); BD.blocks=[...keep, nb.blocks[nb.blocks.length-1]]; }   /* วันที่ = this table's day → only this day's table is replaced, the day before stays as it is */
-  else BD.blocks=nb.blocks; SEL=null; boardSave(); renderBoard(); toast('ดึงข้อมูลจากจัดตารางแล้ว (ย้อนกลับได้)');
+  else BD.blocks=nb.blocks;
+  /* the new tables start from the same sheet version as the ones they replace — without it the save looked like a stale copy and
+     the sheet's table came back ("ตารางนี้ถูกแก้จากเครื่องอื่น", owner 17 Dec 2026) */
+  for(const b of BD.blocks){ const o=BD.all[b.date]; if(b.base==null && o && o!==b && o.base!=null) b.base=o.base; }
+  SEL=null; boardSave(); renderBoard(); toast('ดึงข้อมูลจากจัดตารางแล้ว (ย้อนกลับได้)');
 });
 
 /* image: drawn from this table, not from the schedule */
