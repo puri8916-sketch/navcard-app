@@ -1274,10 +1274,12 @@ function onCellChange(inp){
     m.ship=norm(v); const s=S.shipIdx.get(m.ship); if(s){ if(s.loa) m.loa=s.loa; if(s.agent) m.agent=s.agent; } ensureShip(m); }
   else if(f==='t'){ const dt=parseTime(v,base); if(!dt){ inp.classList.add('bad'); return toast('อ่านเวลาไม่ได้ พิมพ์ 0630 หรือ 27-0630'); }
     if(dt!==m.datetime) SPQ.add(m.id);   /* goes to its place by time when you leave the row */
-    if(m.type==='IN' && (!m.pob || m.pob===m.datetime)) m.pob=dt; m.datetime=dt;
+    if(m.type==='IN') m.pob=dt; m.datetime=dt;   /* ETA and POB move together, as on แก้ไข (owner 17 Dec 2026) */
     const sd=schedOf(dt); if(+m.late){ if(sd!==base) toast(`เวลา ${fmtT(dt)} อยู่รอบ ${shortDate(sd)} — ย้ายไปตารางนั้นแล้ว`); }
     else { const here=dayOv(m)||base; setDay(m, sd!==here?here:''); if(sd!==here) toast(`เวลา ${fmtT(dt)} เป็นของรอบ ${shortDate(sd)} — ยังอยู่ตารางนี้`); } }
-  else if(f==='pob'){ if(!v){ m.pob=m.datetime; } else { const dt=parseTime(v,base); if(!dt){ inp.classList.add('bad'); return toast('อ่านเวลา POB ไม่ได้'); } m.pob=dt; } }
+  else if(f==='pob'){ if(!v){ m.pob=m.datetime; } else { const dt=parseTime(v,base); if(!dt){ inp.classList.add('bad'); return toast('อ่านเวลา POB ไม่ได้'); } m.pob=dt;
+    if(m.type==='IN' && dt!==m.datetime){ SPQ.add(m.id); m.datetime=dt;   /* POB changed: ETA follows (owner 17 Dec 2026) */
+      const sd=schedOf(dt); if(!+m.late){ const here=dayOv(m)||base; setDay(m, sd!==here?here:''); } } } }
   else if(f==='berth'){ if(side==='L') m.to=norm(v); else { const b=parseBerthR(v); m.type=b.type; m.from=b.from; m.to=b.to; }
     if(S.mv.some(x=>x.id!==m.id && x.datetime===m.datetime && (x.type==='IN')===(m.type==='IN'))) SPQ.add(m.id); }   /* same time as other ships: order by berth */
   else if(f==='agent') m.agent=norm(v);
@@ -1301,7 +1303,7 @@ async function commitDraft(p, fromBlur){
   const q=f=>document.querySelector(`#grid [data-k="${p}:${f}"]`); const sh=q('ship'); if(!sh) return false;
   const ship=norm(sh.value); if(!ship) return false;
   const side=sh.dataset.side, base=sh.dataset.base, def=sh.dataset.def, late=sh.dataset.late==='1';
-  const tv=q('t').value.trim(); const dt = tv ? parseTime(tv,base) : def;
+  const tv=q('t').value.trim(), pv0=side==='L'?q('pob').value.trim():''; const dt = tv ? parseTime(tv,base) : pv0 ? parseTime(pv0,base) : def;   /* only POB typed: ETA = POB */
   if(!dt){ q('t').classList.add('bad'); if(!fromBlur) q('t').focus(); toast(tv?'อ่านเวลาไม่ได้ พิมพ์ 0630 หรือ 27-0630':'ใส่เวลา เช่น 0630'); return false; }
   const s=S.shipIdx.get(ship)||{};
   const m={ id:newId(), datetime:dt, ship, loa:q('loa').value.trim()||s.loa||'', drf:q('drf').value.trim(),
@@ -1507,8 +1509,8 @@ function gPickColor(col){ if(col){ curColor=col; $('fcBar').style.background=col
 function applyField(m,f,v,side,base){
   v=String(v??'').trim();
   if(f==='ship'){ if(!v) return false; m.ship=norm(v); const s=S.shipIdx.get(m.ship); if(s){ if(s.loa) m.loa=s.loa; if(s.agent) m.agent=s.agent; } ensureShip(m); }
-  else if(f==='t'){ const dt=parseTime(v,base); if(!dt) return false; if(m.type==='IN' && (!m.pob || m.pob===m.datetime)) m.pob=dt; m.datetime=dt; }
-  else if(f==='pob'){ if(!v) m.pob=m.datetime; else { const dt=parseTime(v,base); if(!dt) return false; m.pob=dt; } }
+  else if(f==='t'){ const dt=parseTime(v,base); if(!dt) return false; if(m.type==='IN') m.pob=dt; m.datetime=dt; }
+  else if(f==='pob'){ if(!v) m.pob=m.datetime; else { const dt=parseTime(v,base); if(!dt) return false; m.pob=dt; if(m.type==='IN') m.datetime=dt; } }
   else if(f==='berth'){ if(side==='L') m.to=norm(v); else { const b=parseBerthR(v); m.type=b.type; m.from=b.from; m.to=b.to; } }
   else if(f==='agent') m.agent=norm(v);
   else if(f==='pilot') m.pilot=v.replace(/^P\.?/i,'').trim();
