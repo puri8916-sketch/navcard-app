@@ -3635,11 +3635,18 @@ setTimeout(()=>fitBoardWidth(false),600);
   if(!Array.isArray(D)||!D.length) D=[{ship:'',ref:'',n:'',legs:[]}];
   const save=()=>{ try{ localStorage.setItem(LS,JSON.stringify(D)); }catch(e){} };
   const up=v=>String(v||'').toUpperCase().replace(/\s+/g,' ').trim();
-  const fitLegs=x=>{ const n=Math.max(0,Math.min(20,parseInt(x.n,10)||0)); while(x.legs.length<n) x.legs.push({t:'',f:'',to:''}); x.legs.length=n; };
+  /* the day typed on a leg goes on to the legs after it (owner 17 Dec 2026): "2-" waiting for the time, until that leg is typed by hand */
+  const dayOf=t=>(String(t||'').match(/^\s*(\d{1,2})-/)||[])[1]||'';
+  const fitLegs=x=>{ const n=Math.max(0,Math.min(20,parseInt(x.n,10)||0));
+    while(x.legs.length<n){ const d=[...x.legs].reverse().map(l=>dayOf(l.t)).find(Boolean)||''; x.legs.push({t:d?d+'-':'',f:'',to:'',tAuto:!!d}); }
+    x.legs.length=n; };
+  const dayOn=(x,j,c)=>{ const d=dayOf(x.legs[j].t); if(!d) return;
+    for(let k=j+1;k<x.legs.length;k++){ const l=x.legs[k]; if(l.t && !l.tAuto) break; l.t=d+'-'; l.tAuto=true;
+      const el=c&&c.querySelector(`.nt-leg[data-j="${k}"] [data-k="t"]`); if(el) el.value=l.t; } };
   function text(){ const out=[];
     D.forEach(x=>{ if(!up(x.ship)) return; const n=parseInt(x.n,10)||0;
       out.push([up(x.ship),'/',up(x.ref),n?`ขาดย้าย ${n} ขา`:''].filter(Boolean).join(' '));
-      x.legs.forEach(l=>out.push(['ย้าย',l.t.trim(),(up(l.f)||up(l.to))?`${up(l.f)}<>${up(l.to)}`:''].filter(Boolean).join(' '))); });
+      x.legs.forEach(l=>out.push(['ย้าย',/^\s*\d{1,2}-\s*$/.test(l.t)?'':l.t.trim(),(up(l.f)||up(l.to))?`${up(l.f)}<>${up(l.to)}`:''].filter(Boolean).join(' '))); });
     if(out.length) out.push('@Gift Chananchida 🎁 @พี่หนึ่ง(BFF,PTT)');   /* tags at the end, like the owner's LINE message (owner 8 Dec 2026) */
     return out.join('\n\n'); }
   const showText=()=>{ $('ntText').textContent=text()||'—'; };
@@ -3657,6 +3664,7 @@ setTimeout(()=>fitBoardWidth(false),600);
     showText(); }
   function setVal(inp,done){ const c=inp.closest('.nt-card'); if(!c) return; const x=D[+c.dataset.i], k=inp.dataset.k, lg=inp.closest('.nt-leg');
     if(lg){ const j=+lg.dataset.j, L=x.legs[j], nx=x.legs[j+1]; L[k]=inp.value; if(k==='f') L.auto=false;
+      if(k==='t'){ if(L.tAuto && inp.value!==dayOf(inp.value)+'-') L.tAuto=false; dayOn(x,j,c); }
       if(done&&k==='to'&&nx&&(!nx.f||nx.auto)){ nx.f=up(inp.value); nx.auto=true; const nf=c.querySelector(`.nt-leg[data-j="${j+1}"] [data-k="f"]`); if(nf) nf.value=nx.f; } }   /* next leg starts where this one ends (until edited by hand) */
     else x[k]=inp.value;
     save(); showText(); }
@@ -3670,7 +3678,7 @@ setTimeout(()=>fitBoardWidth(false),600);
     setVal(i,true);
     if(i.dataset.k==='n'){ const c=i.closest('.nt-card'), ci=c.dataset.i, x=D[+ci], was=x.legs.length; fitLegs(x); save(); if(x.legs.length===was) return;
       setTimeout(()=>{ render(); const f=N.querySelector(`.nt-card[data-i="${ci}"] .nt-dt`); if(f) f.focus(); },0); } });
-  N.addEventListener('focusin',e=>{ const i=e.target.closest('input'); if(i) hidePop(); });
+  N.addEventListener('focusin',e=>{ const i=e.target.closest('input'); if(i) hidePop(); if(i && i.dataset.k==='t' && /^\d{1,2}-$/.test(i.value)) setTimeout(()=>{ try{ i.setSelectionRange(i.value.length,i.value.length); }catch(x){} },0); });   /* "2-" ready: type the time */
   N.addEventListener('focusout',e=>{ const i=e.target.closest('input'); if(i) setTimeout(()=>{ if(cb.inp===i&&document.activeElement!==i) hidePop(); },120); });
   N.addEventListener('keydown',e=>{ const i=e.target.closest('input'); if(!i) return; const open=!pop.hidden&&cb.inp===i;
     if(open&&(e.key==='ArrowDown'||e.key==='ArrowUp')){ e.preventDefault(); const n=cb.items.length; cb.act=(cb.act+(e.key==='ArrowDown'?1:-1)+n)%n; pop.querySelectorAll('.opt').forEach((o,k)=>o.classList.toggle('act',k===cb.act)); return; }
