@@ -538,6 +538,10 @@ html.only-notice body{padding-bottom:0!important}
 .btn.tb#mailCopy,.btn.tb#mailEdit{background:#A8D8FF;border:1.5px solid #3A8DDE;color:#08345F;font-weight:700}
 .btn.tb#mailCopy:hover,.btn.tb#mailEdit:hover{background:#8FCBFF}
 .mail-ta{width:100%;box-sizing:border-box;margin:10px 0 4px;font:17px/1.5 var(--f-num,monospace);padding:10px 12px;border:1px solid var(--line);border-radius:8px;resize:vertical}
+.nt-tags{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;font-size:17px}.nt-tags .lab{color:var(--muted)}
+.nt-tag{background:#E8F0FE;color:#1a56db;border-radius:14px;padding:3px 10px;font-weight:700}.nt-tags .none{color:var(--muted)}
+.tag-row{display:flex;gap:8px;align-items:center;margin:8px 0}.tag-row input{flex:1;min-width:0;font-size:18px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.tag-row .btn{font-size:16px;padding:6px 10px}
 .mail-bad{color:#D0021B;font-size:15px;margin-bottom:6px}
 .lg-list{max-height:50vh;overflow:auto;margin:10px 0;border:1px solid var(--line);border-radius:8px}
 .lg-row{display:flex;gap:10px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line);font-size:17px;cursor:pointer}
@@ -726,6 +730,7 @@ html.ios .hbar{position:absolute;bottom:100%!important}
     <div class="nt-out">
       <div class="nt-outh"><b>ข้อความที่จะส่ง LINE</b><button type="button" class="btn primary nt-copy" id="ntCopy">📋 คัดลอกข้อความ</button></div>
       <pre id="ntText"></pre>
+      <div class="nt-tags"><span class="lab">แท็กท้ายข้อความ:</span><span id="ntTagList"></span><button type="button" class="btn" id="ntTagEdit">✎ แก้ไขแท็ก</button></div>
     </div>
   </section>
 
@@ -3647,9 +3652,39 @@ setTimeout(()=>fitBoardWidth(false),600);
     D.forEach(x=>{ if(!up(x.ship)) return; const n=parseInt(x.n,10)||0;
       out.push([up(x.ship),'/',up(x.ref),n?`ขาดย้าย ${n} ขา`:''].filter(Boolean).join(' '));
       x.legs.forEach(l=>out.push(['ย้าย',/^\s*\d{1,2}-\s*$/.test(l.t)?'':l.t.trim(),(up(l.f)||up(l.to))?`${up(l.f)}<>${up(l.to)}`:''].filter(Boolean).join(' '))); });
-    if(out.length) out.push('@Gift Chananchida 🎁 @พี่หนึ่ง(BFF,PTT)');   /* tags at the end, like the owner's LINE message (owner 8 Dec 2026) */
+    if(out.length && TAGS.length) out.push(TAGS.join(' '));   /* tags at the end, like the owner's LINE message (owner 8 Dec 2026); the list is edited with ✎ แก้ไขแท็ก */
     return out.join('\n\n'); }
   const showText=()=>{ $('ntText').textContent=text()||'—'; };
+  /* tags: kept in the sheet (prefs/noticeTags) so every device has the same list; added / changed / deleted / moved with ✎ แก้ไขแท็ก (owner 17 Dec 2026) */
+  const TAG_DEF=['@Gift Chananchida 🎁','@พี่หนึ่ง(BFF,PTT)'], TAGK=()=>'skp_ntags:'+(CFG.API_URL||'demo');
+  let TAGS=(()=>{ try{ const v=JSON.parse(localStorage.getItem(TAGK())||'null'); return Array.isArray(v)?v:TAG_DEF.slice(); }catch(e){ return TAG_DEF.slice(); } })();
+  const tagFix=v=>{ v=String(v||'').trim().replace(/\s+/g,' '); return !v?'':(v[0]==='@'?v:'@'+v); };
+  const showTags=()=>{ $('ntTagList').innerHTML=TAGS.length?TAGS.map(t=>`<span class="nt-tag">${esc(t)}</span>`).join(' '):'<span class="none">(ไม่มี)</span>'; };
+  const tagSet=list=>{ TAGS=list; try{ localStorage.setItem(TAGK(),JSON.stringify(list)); }catch(e){} showTags(); showText(); };
+  async function tagPull(){ if(!CFG.API_URL) return;
+    try{ const j=await syncApi('GET','action=load&cols=prefs&since=0'); const d=(j.docs||[]).find(x=>x.col==='prefs' && x.id==='noticeTags');
+      if(d && !d.deleted && d.doc && Array.isArray(d.doc.tags)) tagSet(d.doc.tags); }catch(e){} }
+  function tagEditor(){
+    const M=document.createElement('div'); M.className='crop-m';
+    M.innerHTML=`<div class="crop-box lg-box" role="dialog" aria-label="แก้ไขแท็ก"><h3>แท็กท้ายข้อความ</h3>
+      <div class="crop-hint">ชื่อที่จะแท็กใน LINE (ใส่ @ ให้เองถ้าไม่ได้พิมพ์) · ✕ ลบ · ▲▼ เลื่อนลำดับ · ใช้ร่วมกันทุกเครื่อง</div>
+      <div class="tag-list"></div><button type="button" class="btn" data-a="add">+ เพิ่มแท็ก</button>
+      <div class="crop-row end"><button type="button" class="btn" data-a="no">ยกเลิก</button><button type="button" class="btn primary" data-a="ok">บันทึก</button></div></div>`;
+    document.body.appendChild(M); const box=M.querySelector('.tag-list');
+    const row=v=>{ const r=document.createElement('div'); r.className='tag-row'; r.innerHTML=`<input autocomplete="off" placeholder="@ชื่อในไลน์" aria-label="แท็ก"><button type="button" class="btn" data-a="up" title="เลื่อนขึ้น">▲</button><button type="button" class="btn" data-a="dn" title="เลื่อนลง">▼</button><button type="button" class="btn" data-a="del" title="ลบ">✕</button>`; r.querySelector('input').value=v; box.appendChild(r); return r; };
+    TAGS.forEach(row);
+    M.addEventListener('click',async e=>{ const a=e.target.closest('[data-a]')?.dataset.a, r=e.target.closest('.tag-row');
+      if(e.target===M||a==='no'){ M.remove(); return; }
+      if(a==='add'){ row('').querySelector('input').focus(); return; }
+      if(a==='del'&&r){ r.remove(); return; }
+      if(a==='up'&&r&&r.previousElementSibling){ box.insertBefore(r,r.previousElementSibling); return; }
+      if(a==='dn'&&r&&r.nextElementSibling){ box.insertBefore(r.nextElementSibling,r); return; }
+      if(a!=='ok') return;
+      const list=[...new Set([...box.querySelectorAll('input')].map(i=>tagFix(i.value)).filter(Boolean))];
+      tagSet(list); M.remove(); toast(list.length?`บันทึกแท็ก ${list.length} รายการแล้ว`:'ไม่มีแท็กท้ายข้อความแล้ว');
+      if(CFG.API_URL){ try{ await syncApi('POST','',[{op:'put',col:'prefs',id:'noticeTags',doc:{tags:list},updated:Date.now()}]); }catch(err){ toast('บันทึกแท็กขึ้นชีตไม่สำเร็จ — เครื่องนี้ใช้ได้ก่อน'); } } });
+    M.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.tagName==='INPUT'){ e.preventDefault(); M.querySelector('[data-a="ok"]').click(); } if(e.key==='Escape') M.remove(); }); }
+  $('ntTagEdit').addEventListener('click',tagEditor);
   function render(){
     N.innerHTML=D.map((x,i)=>`<div class="nt-card" data-i="${i}">
       <div class="nt-row"><input class="nt-ship" data-f="ship" data-k="ship" value="${esc(x.ship)}" placeholder="ชื่อเรือ" autocomplete="off" aria-label="ชื่อเรือ">
@@ -3693,8 +3728,8 @@ setTimeout(()=>fitBoardWidth(false),600);
     let ok=false; try{ await navigator.clipboard.writeText(t); ok=true; }catch(e){}
     if(!ok){ const ta=document.createElement('textarea'); ta.value=t; ta.style.cssText='position:fixed;left:-9999px;top:0'; document.body.appendChild(ta); ta.select(); try{ ok=document.execCommand('copy'); }catch(e){} ta.remove(); }
     toast(ok?'คัดลอกแล้ว · ไปวางในแชท LINE ได้เลย':'คัดลอกไม่ได้ · กดค้างที่ข้อความเพื่อคัดลอก'); });
-  D.forEach(fitLegs); render();
-  if(window.__ONLY__==='notice') document.documentElement.classList.add('only-notice');
+  D.forEach(fitLegs); render(); showTags();
+  if(window.__ONLY__==='notice'){ document.documentElement.classList.add('only-notice'); tagPull(); }
 })();
 /* short screens: hide the day strip while scrolling down, show it again when scrolling up or at the top */
 (function(){ const dn=$('dateNav'); let last=0;
