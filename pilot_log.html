@@ -1369,7 +1369,10 @@ function wordRows(from,to){
        leaving / shifting in this period) comes first, oldest arrival first; then the ships arriving in the period by ETA */
     /* same arrival time: the one that sails first comes first; arrival -CAP- (no time) goes to the end */
     const ak=(aT?aT.key:"999999999999")+(invIn(c)?"1":"0"),tk=String(c.t||0).padStart(14,"0");   // แยกใบแจ้งหนี้: the inbound record before its out-only record
-    const key=(tin==="-CAP-"?"8":"")+(old?"!"+eT.key+ak+tk:inLeg&&eT?"1"+eT.key+ak+tk:"0"+firstIn+tk);
+    /* arrival -CAP- (no pilot, no arrival time on the report): placed by its sailing time among the arrivals, else by its CAP time
+       (owner 18 Dec 2026, 1-15 ธ.ค. 69 file: SC BONGKOT -CAP- / 7-1030 between 7-0730 and 7-1115; was: at the end) */
+    const capK=tin==="-CAP-"?((aT&&inP(aT))?aT.key:eT?eT.key:"999999999999"):"";
+    const key=capK?"1"+capK+ak+tk:(old?"!"+eT.key+ak+tk:inLeg&&eT?"1"+eT.key+ak+tk:"0"+firstIn+tk);
     // what was already sent (each "บันทึกว่าส่งแล้ว" adds a batch): every batch keeps its own row; legs filled in later go to a new row at the end
     const batches=c.sms?(c.sms.b||[c.sms]):[],seen={in:false,out:false,sh:[]},parts=[];
     for(const b of batches){const p={in:!!b.in&&legs.in&&!seen.in,out:!!b.out&&legs.out&&!seen.out,sh:legs.sh.filter(i=>(b.sh||[]).includes(i)&&!seen.sh.includes(i)),at:b.at||0};

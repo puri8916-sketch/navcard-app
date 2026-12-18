@@ -1,6 +1,6 @@
 // รายงานSMS (SAMARN Word) — rules taken from the owner's own file (1 Dec 2026), synthetic data:
 // old ships: arrival + earlier shifts red, month added for other months; same arrival → earlier sailing first;
-// arrival -CAP- last; tug+barge merged; "ทัก 2 ลำ" dropped; ≤32 lines a page, a ship never split; split-invoice pair in order
+// arrival -CAP- by its sailing time (owner 18 Dec 2026); tug+barge merged; "ทัก 2 ลำ" dropped; ≤32 lines a page, a ship never split; split-invoice pair in order
 const {chromium}=require('playwright');const path=require('path');const R=path.join(__dirname,'../../');
 (async()=>{const b=await chromium.launch();const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
 await p.addInitScript({path:R+'sync_client.js'});await p.goto('file://'+R+'pilot_log.html');await p.waitForTimeout(700);
@@ -39,7 +39,7 @@ const want=['OLD JULY | -* |  | -*,20-0800','TUG ONE + BARGE TWO | -* | 29-1015 
 want.forEach((w,i)=>{if(r.disp[i]!==w)throw Error(`row ${i+1}: ${r.disp[i]} ≠ ${w}`)});
 const idx=n=>r.disp.findIndex(x=>x.startsWith(n));
 if(!(idx('EARLY OUT')<idx('LATE OUT')))throw Error('same arrival: earlier sailing first');
-if(idx('CAP SHIP')!==r.disp.length-1)throw Error('arrival -CAP- not last');
+if(!(idx('CAP SHIP')>idx('EARLY OUT')&&idx('CAP SHIP')>idx('LATE OUT')&&idx('CAP SHIP')<r.disp.length-1+1))throw Error('arrival -CAP- not by its sailing time');
 if(idx('K T P 2 |')<0)throw Error('ทัก 2 ลำ not dropped');
 const sp=r.disp.filter(x=>x.startsWith('SPLIT'));if(sp[0]!=='SPLIT | 17-1530 | เปลี่ยนเอเยน | '||!sp[1].startsWith('SPLIT | เปลี่ยนเอเยน | 24-1600'))throw Error('split pair order '+sp);
 if(r.pages.some(n=>n>32))throw Error('page over 32 lines');if(r.fillX!==r.shiftPg)throw Error('a ship split over two pages');
