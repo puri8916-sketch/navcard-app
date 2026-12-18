@@ -96,6 +96,8 @@ def setup(store):
         return None
     if st.session_state.get("rep_msg"):
         st.success(st.session_state.pop("rep_msg"))
+    if st.session_state.get("rep_err"):
+        st.error(st.session_state.pop("rep_err"))
     return {"db": db, "days": days, "signer": signer, "pngs": pngs, "sig": signer.get("png")}
 
 
@@ -266,8 +268,18 @@ def month_and_settings(ctx):
         name = c2.text_input("ชื่อ-สกุล (ในวงเล็บ)", value=signer["name"], key="rep_name")
         c2.caption("ตำแหน่ง: หัวหน้าสำนักงานนำร่องสงขลา (คงที่)")
         d1, d2 = c2.columns(2)
-        dx = d1.number_input("เลื่อนลายเซ็น ขวา(+) / ซ้าย(−) px", value=int(signer.get("dx", rc.SIG_DX)), step=5, key="rep_dx")
-        dy = d2.number_input("เลื่อนลายเซ็น ลง(+) / ขึ้น(−) px", value=int(signer.get("dy", 0)), step=5, key="rep_dy")
+
+        def _shift():   # the signature nudge is saved at once (owner 18 Dec 2026: changing it did nothing until บันทึกผู้เซ็น)
+            try:
+                db.put_signer(signer["rank"], signer["name"], None, signer.get("id", ""),
+                              int(st.session_state.get("rep_dx", 0)), int(st.session_state.get("rep_dy", 0)))
+                _load(db, force=True)
+                st.session_state.rep_msg = "เลื่อนลายเซ็นแล้ว — ดาวน์โหลดไฟล์ใหม่เพื่อดูตำแหน่ง"
+            except Exception as e:
+                st.session_state.rep_err = f"บันทึกตำแหน่งลายเซ็นไม่สำเร็จ: {e}"
+        dx = d1.number_input("เลื่อนลายเซ็น ขวา(+) / ซ้าย(−) px", value=int(signer.get("dx", rc.SIG_DX)), step=5, key="rep_dx", on_change=_shift)
+        dy = d2.number_input("เลื่อนลายเซ็น ลง(+) / ขึ้น(−) px", value=int(signer.get("dy", 0)), step=5, key="rep_dy", on_change=_shift)
+        c2.caption("เลื่อนลายเซ็น: เปลี่ยนตัวเลขแล้วมีผลทันที (ทุกไฟล์ที่ดาวน์โหลดหลังจากนี้)")
         sf = st.file_uploader("รูปลายเซ็นใหม่ (PNG/JPG เฉพาะส่วนลายเซ็น) — เว้นว่างถ้าใช้รูปเดิม",
                               type=["png", "jpg", "jpeg"], key="rep_sig_up")
         unsent = sorted(d for d, t in days.items() if not t.get("sent"))
