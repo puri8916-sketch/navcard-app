@@ -1342,6 +1342,11 @@ function wordRows(from,to){
   for(const c of allCalls){
     const eT=wParse(c.eta||(c.pilotIn==="-CAP-"?c.capIn:""),c.date),aT=wParse(c.atd||(c.pilotOut==="-CAP-"?c.capOut:""),c.date),sh=(c.shifts||[]).map(s=>wParse(s.order||(s.pilot==="-CAP-"?s.capTime:""),c.date));
     if(!(inP(eT)||inP(aT)||sh.some(inP)||dIn(c)))continue;
+    /* แยกใบแจ้งหนี้: each of the two records is printed only when its own real leg is in the period — the inbound record by its
+       arrival / shifts, the out-only record by its sailing / shifts (owner's 1-15 ธ.ค. 69 file: SEA MEADOW 08 arrived in November →
+       only its out-only record; MP PROWESS not sailed yet → its out-only record not printed) */
+    if(invOut(c)&&!invIn(c)&&!inP(eT)&&!sh.some(inP))continue;
+    if(invIn(c)&&!invOut(c)&&!inP(aT)&&!sh.some(inP))continue;
     const inLeg=inP(eT)||(!eT&&!aT&&!sh.some(Boolean)&&dIn(c))||(!eT&&dIn(c)&&invIn(c));
     let tin="-",tout="";
     if(inLeg)tin=invIn(c)?W_CHANGE:(c.pilotIn==="-CAP-"?"-CAP-":(eT?eT.txt:"-"));
