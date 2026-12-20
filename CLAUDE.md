@@ -47,6 +47,7 @@ Songkhla pilot web app "SKP·Port Premium" (Streamlit Cloud, deploys from `main`
 - สมุด ⚠ การ์ดซ้ำ (button shows only when found): cards of one ship, both not closed (no ปิดการเงิน / ลำดับการปิด), times overlapping, or within 24 h when the first has no ATD or the second no ETA; แยกใบแจ้งหนี้ pairs skipped. Per card: เก็บใบนี้ (others' empty fields + shifts merged in, others deleted, editor opens) / ลบใบนี้; per group ไม่ซ้ำ (hidden on this device) (owner 15 Dec 2026).
 - สมุด: SGZ card No. typed on the first ship of a closing sequence (18/1) fills the later ones by their /n; LOA > 173 m → LOA (m) from the ×3.2808 calculator + Remark "เรือยาวเกินข้อกำหนด x เมตร" (no feet; owner 8 Dec 2026) (warn if not in calculator); shifts can be re-ordered (⠿ / ▲▼).
 - แจ้งเรือขาดย้ายท่า: day typed on a leg carries to the later legs ("7-") until typed by hand; tags at the end of the LINE text come from ✎ แก้ไขแท็ก (add/edit/delete/▲▼, @ added; sync `prefs/noticeTags`, default @Gift Chananchida 🎁 @พี่หนึ่ง(BFF,PTT); none = no tag line) (owner 17 Dec 2026).
+- นำเข้าตารางPSB: AGENT comes from the ship register when the ship has one there (file PTTED vs register PTTEX → PTTEX); the preview shows "ไฟล์: … → ใช้ทะเบียน" under it; file agent used only when the register has none; rows that get no agent (PTT ↔ inner berth) stay empty (owner 20 Dec 2026).
 - จัดตาราง toolbar: ปริ้น (dark green), ดาวน์โหลด PDF + นำเข้าตารางPSB (dark red, white text), Email (light blue) copies the e-mail list (⚙ edits it, stored in sync `prefs/mailTo`).
 
 ## Server script

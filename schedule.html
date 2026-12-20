@@ -3330,6 +3330,9 @@ function psbBuild(rd, book, have){
   const inAdj=dt=>{ const hm=+dt.slice(11).replace(':',''); if(hm>=700&&hm<=930){ const [h,mi]=dt.slice(11).split(':').map(Number), t=h*60+mi-30; return `${dt.slice(0,11)}${pad(Math.floor(t/60))}:${pad(t%60)}`; } return dt; };
   const mk=(l,o)=>{ const s=psbShip(l.ship), M=metres(l.ship,l.m);
     const loa = s&&s.loa ? String(s.loa) : M ? String(Math.ceil(Number((M*3.2808).toFixed(6)))) : '';
+    /* AGENT: the ship register wins over the file (MP PROSPECT: file PTTED, register PTTEX; owner 20 Dec 2026); an empty agent stays empty */
+    const ra=s&&s.agent?norm(s.agent):'';
+    if(o.agent&&ra&&norm(o.agent)!==ra){ o._agFile=o.agent; o.agent=ra; }
     return Object.assign({id:newId(), ship:s?s.name:l.ship, loa, drf:'', pob:'', pilot:'', agent:'', late:0, note:'', from:'', to:'', _reg:!!s, _m:M, _src:l.src}, o); };
   // PTT berth: PTT-A, but "PTT-" (เติมเอง) when another ship goes there at the same time; a ship leaving keeps the berth it came in with
   const pttIn=rd.legs.filter(l=>l.src==='ptt'&&l.to==='PTT'), pttOut=rd.legs.filter(l=>l.src==='ptt'&&l.from==='PTT');
@@ -3408,7 +3411,7 @@ function psbShow(){
   P.innerHTML=`<h3>นำเข้า PSB · ${shortDate(PSB.from.slice(0,10))} ${PSB.from.slice(11).replace(':','')} – ${shortDate(PSB.day)} <span class="dim" style="font-weight:400">(ไฟล์ ${esc(PSB.rd.title||PSB.name)}${PSB.other?` · ข้ามวันอื่น ${PSB.other} ขา`:''})</span></h3>
   ${L.length?'':`<div class="dim">ไม่มีเรือช่วง ${shortDate(PSB.from.slice(0,10))} ${PSB.from.slice(11).replace(':','')} – ${shortDate(PSB.day)} ในไฟล์นี้</div>`}
   <div style="overflow-x:auto"><table><thead><tr><th><input type="checkbox" id="psbAll"></th><th>วัน เวลา</th><th>ขา</th><th class="l">เรือ</th><th>LOA ม.</th><th class="l">ท่า</th><th class="l">AGENT</th><th class="l"></th></tr></thead><tbody>
-  ${L.map((m,i)=>`<tr${m._dup?' class="dim"':''}><td><input type="checkbox" class="psbC" data-i="${i}" ${m._dup||m._warn?'':'checked'} ${m._dup?'disabled':''}></td><td>${tm(m)}</td><td>${PSB_T[m.type]}</td><td class="l">${esc(m.ship)}</td><td>${m._m!=null?+m._m.toFixed(2):'-'}</td><td class="l">${route(m)}</td><td class="l">${esc(m.agent)}</td>
+  ${L.map((m,i)=>`<tr${m._dup?' class="dim"':''}><td><input type="checkbox" class="psbC" data-i="${i}" ${m._dup||m._warn?'':'checked'} ${m._dup?'disabled':''}></td><td>${tm(m)}</td><td>${PSB_T[m.type]}</td><td class="l">${esc(m.ship)}</td><td>${m._m!=null?+m._m.toFixed(2):'-'}</td><td class="l">${route(m)}</td><td class="l">${esc(m.agent)}${m._agFile?`<div style="color:#b06000;font-size:.85em">ไฟล์: ${esc(m._agFile)} → ใช้ทะเบียน</div>`:''}</td>
     <td class="l">${m._dup?'มีในตารางแล้ว'+(m._dupAt&&m._dupAt!==m.datetime?` (${tm({datetime:m._dupAt})})`:''):m._warn?`<b style="color:#d93025">⚠ ${m._warn}</b>`:m._src==='ptt'?'PTT':''}</td></tr>`).join('')}
   </tbody></table></div>
   ${sk.length?`<div class="dim">ข้าม: ${sk.map(s=>esc((s.m||s.l).ship)+' '+tm(s.m||{datetime:s.l.dt})+' ('+esc(s.why)+')').join(' · ')}</div>`:''}
