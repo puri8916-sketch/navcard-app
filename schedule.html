@@ -551,9 +551,11 @@ html.only-notice body{padding-bottom:0!important}
 .lg-inv{display:inline-flex;align-items:center;gap:4px;font-size:14px;white-space:nowrap;padding:2px 8px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
 .lg-inv.on{background:#FFF4E5;border-color:#E8710A;color:#B45309;font-weight:700}.lg-inv input{width:18px;height:18px}
 .lg-row b{flex:1;min-width:0}.lg-row .pc{color:var(--pilot);font-weight:700}
-.lg-drf{display:inline-flex;align-items:center;gap:4px;font-size:14px;white-space:nowrap}.lg-drf input{width:64px;height:34px;font-size:17px;text-align:center;border:1px solid var(--line);border-radius:8px;padding:0 4px}
-@media (max-width:560px){.lg-row>label.lg-main{flex-wrap:wrap;row-gap:4px}.lg-drf{flex-basis:100%;padding-left:30px;font-size:16px}}
-.lg-drf.bad input{border:2px solid #d93025;background:#FCE8E6}.lg-err{color:#d93025;font-weight:700;font-size:16px;margin:6px 0 0}
+.lg-drf{display:inline-flex;align-items:center;gap:4px;font-size:14px;white-space:nowrap}.lg-drf input{width:72px;height:34px;font-size:17px;text-align:center;border:1px solid var(--line);border-radius:8px;padding:0 4px}
+@media (max-width:560px){.lg-row>label.lg-main{flex-wrap:wrap;row-gap:4px}.lg-row>label.lg-main b{flex:1 1 calc(100% - 40px);overflow-wrap:anywhere}.lg-drf{flex-basis:100%;padding-left:30px;font-size:16px}}
+.lg-drf.bad input,.lg-drf.want input{border:2px solid #d93025;background:#FCE8E6}.lg-drf.want{color:#d93025;font-weight:700}
+.lg-need{margin:8px 0 0;padding:8px 10px;border-radius:8px;background:#FCE8E6;color:#a50e0e;font-size:16px;line-height:1.4}.lg-need.flash{animation:lgf .35s 2}@keyframes lgf{50%{background:#f28b82}}
+.lg-ok.lg-wait{background:#d93025;border-color:#d93025}.lg-err{color:#d93025;font-weight:700;font-size:16px;margin:6px 0 0}
 .lg-k{padding:1px 8px;border-radius:10px;font-size:14px;font-weight:700;color:#fff;background:#06C755}.lg-k.kย้าย{background:#E8710A}.lg-k.kออก{background:#1A56DB}
 /* iOS app shell (see the script before the main one) */
 html.ios,html.ios body{height:100%;overflow:hidden;overscroll-behavior:none}
@@ -2952,9 +2954,16 @@ const askGet=()=>{ try{ return JSON.parse(localStorage.getItem(ASKK())||'[]')||[
 const askPut=q=>{ try{ q.length?localStorage.setItem(ASKK(),JSON.stringify(q)):localStorage.removeItem(ASKK()); }catch(e){} };
 function askAdd(list){ const q=askGet(), have=new Set(q.map(askKey)); askPut([...q, ...list.filter(h=>!have.has(askKey(h)))]); }
 function askDone(list){ const k=new Set(list.map(askKey)); askPut(askGet().filter(h=>!k.has(askKey(h)))); }
-function askRun(){ const q=askGet(); if(q.length && !document.querySelector('.lg-log')) askLog(q); }
+function askRun(){ const q=askGet(); if(q.length && !ASKING && !document.querySelector('.lg-log')) askLog(q); }
+/* the box can't be escaped (owner 23 Dec 2026): a refresh / menu switch / page reopened / tab back in view brings it back until บันทึก is really done */
+let ASKING=false;
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) setTimeout(()=>{ try{ askRun(); }catch(e){} },400); });
+window.addEventListener('focus',()=>setTimeout(()=>{ try{ askRun(); }catch(e){} },400));
 async function askLog(list){
   askAdd(list);
+  if(ASKING || document.querySelector('.lg-log')) return;   /* one box at a time: the rest is kept and asked right after */
+  ASKING=true; try{ await askLog0(list); }finally{ ASKING=false; } }
+async function askLog0(list){
   list.sort((a,b)=>parseTime(a.t,a.X)<parseTime(b.t,b.X)?-1:1);
   const kind=h=>h.side==='L'?'เข้า':(String(h.berth).includes('<>')?'ย้าย':'ออก');
   /* แยกใบแจ้งหนี้: an ออก (not ย้าย) leg whose agent differs from the open inbound record in the log → ticked in advance; untick to log it as usual */
@@ -2979,10 +2988,18 @@ async function askLog(list){
   const M=document.createElement('div'); M.className='crop-m';
   M.innerHTML=`<div class="crop-box lg-box lg-log" role="dialog" aria-modal="true" aria-label="บันทึกลงสมุดบันทึกเรือ"><h3>บันทึกลงสมุดบันทึกเรือ</h3>
     <div class="crop-hint">เรือที่เพิ่งลบออกจากตาราง (ถือว่าทำแล้วตามเวลาในตาราง) · ลำไหนไม่ต้องบันทึก เอาติ๊กออกแล้วกดบันทึก</div>
-    <div class="lg-list">${list.map((h,i)=>`<div class="lg-row"><label class="lg-main"><input type="checkbox" data-i="${i}" checked><b>${esc(h.ship)}</b><span class="lg-k k${kind(h)}">${kind(h)}</span><span class="num">${esc(h.t)}</span><span>${esc(h.berth)}</span><span class="pc">${esc(h.pilot)}</span></label><label class="lg-drf">Drf<input data-d="${i}" inputmode="decimal" autocomplete="off" value="${esc(/^\d+(\.\d+)?$/.test(String(h.drf).trim())?String(h.drf).trim():'')}" placeholder="${kind(h)==='ย้าย'?'-':'4.5'}"></label>${isOut(h) && (!calls || openCall(calls,baseShip(h.ship)))?`<label class="lg-inv${inv[i]?' on':''}" title="สร้างเรือใหม่ในสมุดเฉพาะขาออก (เอเยนต์ต่างจากขาเข้า)"><input type="checkbox" data-v="${i}"${inv[i]?' checked':''}>แยกใบแจ้งหนี้</label>`:''}${(t=>t?`<div class="lg-plan ${t[0]}">→ ${esc(t[1])}</div>`:'')(planTxt(h,plans[i]))}</div>`).join('')}</div>
+    <div class="lg-need">⚠ ต้องกรอก <b>Drf</b> ของเรือเข้า / ออก ให้ครบ จึงจะบันทึกได้ · รีเฟรชหรือเปลี่ยนเมนู กล่องนี้จะกลับมาอีกจนกว่าจะบันทึก</div>
+    <div class="lg-list">${list.map((h,i)=>`<div class="lg-row"><label class="lg-main"><input type="checkbox" data-i="${i}" checked><b>${esc(h.ship)}</b><span class="lg-k k${kind(h)}">${kind(h)}</span><span class="num">${esc(h.t)}</span><span>${esc(h.berth)}</span><span class="pc">${esc(h.pilot)}</span></label><label class="lg-drf">Drf<input data-d="${i}" inputmode="decimal" autocomplete="off" value="${esc(/^\d+(\.\d+)?$/.test(String(h.drf).trim())?String(h.drf).trim():'')}" placeholder="${kind(h)==='ย้าย'?'-':'กรอก'}"></label>${isOut(h) && (!calls || openCall(calls,baseShip(h.ship)))?`<label class="lg-inv${inv[i]?' on':''}" title="สร้างเรือใหม่ในสมุดเฉพาะขาออก (เอเยนต์ต่างจากขาเข้า)"><input type="checkbox" data-v="${i}"${inv[i]?' checked':''}>แยกใบแจ้งหนี้</label>`:''}${(t=>t?`<div class="lg-plan ${t[0]}">→ ${esc(t[1])}</div>`:'')(planTxt(h,plans[i]))}</div>`).join('')}</div>
     <div class="lg-err" role="alert" hidden></div>
     <div class="crop-row end"><button type="button" class="btn primary lg-ok" data-a="ok">บันทึก</button></div></div>`;
-  document.body.appendChild(M); M.querySelector('.lg-ok').focus();   /* owner 27 Nov 2026: บันทึก must be pressed before anything else (no ไม่บันทึก, no closing by a tap outside) */
+  document.body.appendChild(M); M.querySelector('.lg-ok').focus();
+  try{ M.querySelector('.lg-box').scrollIntoView({block:'center'}); }catch(e){}   /* the page is in a tall frame: bring the box into view */
+  const need=()=>[...M.querySelectorAll('input[data-i]')].map(x=>+x.dataset.i).filter(i=>M.querySelector(`input[data-i="${i}"]`).checked && kind(list[i])!=='ย้าย' && !/^\d{1,2}(\.\d{1,2})?$/.test(String(M.querySelector(`input[data-d="${i}"]`)?.value||'').trim().replace(',','.')));
+  /* Drf still missing: red from the start + the button says how many are left (people missed the warning and refreshed) */
+  const upd=()=>{ const n=need(); M.querySelectorAll('.lg-drf').forEach(l=>{ const i=+l.querySelector('input').dataset.d; l.classList.toggle('want',n.includes(i)); if(!n.includes(i)) l.classList.remove('bad'); });
+    const ok=M.querySelector('.lg-ok'); ok.textContent=n.length?`กรอก Drf อีก ${n.length} ลำ`:'บันทึก'; ok.classList.toggle('lg-wait',!!n.length);
+    M.querySelector('.lg-need').hidden=!n.length; delete M.dataset.conf; };
+  upd(); M.addEventListener('input',upd); M.addEventListener('change',upd);   /* owner 27 Nov 2026: บันทึก must be pressed before anything else (no ไม่บันทึก, no closing by a tap outside) */
   M.addEventListener('input',e=>{ const d=e.target.closest('input[data-d]'); if(d && d.value.trim()) d.closest('.lg-drf').classList.remove('bad'); });
   M.addEventListener('keydown',e=>{ if(e.key==='Enter' && e.target.closest('input[data-d]')){ e.preventDefault(); M.querySelector('.lg-ok').click(); } });
   M.addEventListener('change',e=>{ const v=e.target.closest('input[data-v]'); if(v) v.parentElement.classList.toggle('on',v.checked); });
@@ -2993,11 +3010,16 @@ async function askLog(list){
     const dOf=i=>String(M.querySelector(`input[data-d="${i}"]`)?.value||'').trim().replace(',','.');
     const miss=[...M.querySelectorAll('input[data-i]:checked')].map(x=>+x.dataset.i).filter(i=>kind(list[i])!=='ย้าย' && !/^\d{1,2}(\.\d{1,2})?$/.test(dOf(i)));
     M.querySelectorAll('.lg-drf').forEach(l=>l.classList.remove('bad'));
-    if(miss.length){ miss.forEach(i=>M.querySelector(`input[data-d="${i}"]`).closest('.lg-drf').classList.add('bad'));
+    if(miss.length){ M.querySelector('.lg-need').classList.add('flash'); setTimeout(()=>M.querySelector('.lg-need')?.classList.remove('flash'),700); miss.forEach(i=>M.querySelector(`input[data-d="${i}"]`).closest('.lg-drf').classList.add('bad'));
       const er=M.querySelector('.lg-err'); er.hidden=false; er.textContent=`กรอก Drf ให้ครบก่อนบันทึก (${miss.map(i=>list[i].ship).join(', ')}) — ตัวเลข เช่น 4.5 · ลำไหนไม่ต้องบันทึก เอาติ๊กออก`;
       toast('ยังไม่ได้กรอก Drf'); M.querySelector(`input[data-d="${miss[0]}"]`).focus(); return; }
+    /* ships unticked = not logged: a 2nd press confirms it (unticking must not be a way out of the Drf) */
+    const off=[...M.querySelectorAll('input[data-i]:not(:checked)')].map(x=>+x.dataset.i), ck=off.join(',');
+    if(off.length && M.dataset.conf!==ck){ M.dataset.conf=ck; const er=M.querySelector('.lg-err'); er.hidden=false;
+      er.textContent=`ลำที่เอาติ๊กออกจะไม่ลงสมุด: ${off.map(i=>list[i].ship).join(', ')} — ถ้าถูกต้อง กดบันทึกอีกครั้ง`; M.querySelector('.lg-ok').textContent='ยืนยัน บันทึก'; return; }
     const pick=[...M.querySelectorAll('input[data-i]:checked')].map(x=>({...list[+x.dataset.i], drf:dOf(+x.dataset.i)||list[+x.dataset.i].drf, inv:!!M.querySelector(`input[data-v="${x.dataset.i}"]:checked`)})); M.remove();
     askDone(list);   /* answered (sync, together with logqAdd below): from here the write queue keeps them */
+    setTimeout(()=>{ try{ askRun(); }catch(e){} },400);   /* ships deleted while this box was open come next */
     if(!pick.length) return;
     const qid=logqAdd(pick);
     try{ const t0=performance.now(); const n=await writeLog(pick); logqDone(qid); const sec=((performance.now()-t0)/1000).toFixed(1); toast(n?`บันทึกลงสมุดบันทึกเรือแล้ว ${n} รายการ (${sec} วิ)`:`มีในสมุดบันทึกเรือแล้ว (${sec} วิ)`); }

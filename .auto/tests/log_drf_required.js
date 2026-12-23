@@ -23,7 +23,9 @@ for(const w of [1280,390]){const p=await b.newPage({viewport:{width:w,height:900
  ck(w,'saved after filling',await p.locator('.lg-box').count()===0&&ops.some(o=>o.doc.vessel==='AAA ONE'&&o.doc.draughtIn==='4.6')&&ops.some(o=>o.doc.vessel==='CCC THREE'&&o.doc.draughtOut==='5.1'),ops.map(o=>[o.doc.vessel,o.doc.draughtIn,o.doc.draughtOut]));
  // unticked ship needs no Drf
  ops.length=0;await p.evaluate(X=>askLog([{side:'L',ship:'DDD FOUR',X,t:'1800',pob:'1800',berth:'PSB-2',pilot:'178',agent:'BFF',drf:''}]),X);await p.waitForTimeout(600);
- await p.click('.lg-box input[data-i="0"]');await p.click('.lg-box [data-a="ok"]');await p.waitForTimeout(400);
+ await p.click('.lg-box input[data-i="0"]');await p.click('.lg-box [data-a="ok"]');await p.waitForTimeout(300);
+ ck(w,'untick asks to confirm',await p.locator('.lg-box').count()===1&&/DDD FOUR/.test(await p.locator('.lg-err').textContent()));
+ await p.click('.lg-box [data-a="ok"]');await p.waitForTimeout(400);
  ck(w,'unticked → closes without Drf',await p.locator('.lg-box').count()===0&&ops.length===0);
  ck(w,'no page errors',!errs.length,errs);await p.close();}
 await b.close();console.log(bad?'FAILED':'ALL OK');process.exit(bad?1:0)})();
