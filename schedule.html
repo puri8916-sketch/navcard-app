@@ -2957,7 +2957,7 @@ function askDone(list){ const k=new Set(list.map(askKey)); askPut(askGet().filte
 function askRun(){ const q=askGet(); if(q.length && !ASKING && !document.querySelector('.lg-log')) askLog(q); }
 /* the box can't be escaped (owner 23 Dec 2026): a refresh / menu switch / page reopened / tab back in view brings it back until บันทึก is really done */
 let ASKING=false;
-document.addEventListener('visibilitychange',()=>{ if(!document.hidden) setTimeout(()=>{ try{ askRun(); }catch(e){} },400); });
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) setTimeout(()=>{ try{ logqRun(); }catch(e){} try{ askRun(); }catch(e){} },400); });   /* back in view: send log writes still waiting too */
 window.addEventListener('focus',()=>setTimeout(()=>{ try{ askRun(); }catch(e){} },400));
 async function askLog(list){
   askAdd(list);
